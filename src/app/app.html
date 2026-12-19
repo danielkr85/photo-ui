@@ -1,0 +1,114 @@
+@if (auth.user(); as user) {
+  <nav class="navbar navbar-expand-lg bg-body-tertiary border-bottom">
+    <div class="container">
+      <a class="navbar-brand" routerLink="/" (click)="menuOpen.set(false)"
+        ><i class="bi bi-images me-2" aria-hidden="true"></i>Photos</a
+      >
+      <button
+        class="navbar-toggler"
+        type="button"
+        aria-controls="mainNav"
+        [attr.aria-expanded]="menuOpen()"
+        aria-label="Toggle navigation"
+        (click)="menuOpen.update((open) => !open)"
+      >
+        <span class="navbar-toggler-icon"></span>
+      </button>
+
+      <div class="collapse navbar-collapse" id="mainNav" [class.show]="menuOpen()">
+        <ul class="navbar-nav me-auto">
+          <li class="nav-item">
+            <a
+              class="nav-link"
+              routerLink="/"
+              routerLinkActive="active"
+              [routerLinkActiveOptions]="{ exact: true }"
+              (click)="menuOpen.set(false)"
+              >Library</a
+            >
+          </li>
+        </ul>
+
+        <ul class="navbar-nav">
+          <li class="nav-item dropdown">
+            <button
+              type="button"
+              class="nav-link dropdown-toggle"
+              data-bs-toggle="dropdown"
+              aria-expanded="false"
+              aria-label="Theme"
+              title="Theme"
+            >
+              <i class="bi" [class]="themeIcon()"></i>
+              <span class="d-lg-none ms-2">Theme</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              @for (option of themeOptions; track option.value) {
+                <li>
+                  <button
+                    type="button"
+                    class="dropdown-item d-flex align-items-center gap-2"
+                    [class.active]="themes.preference() === option.value"
+                    [attr.aria-pressed]="themes.preference() === option.value"
+                    (click)="themes.setPreference(option.value)"
+                  >
+                    <i class="bi" [class]="option.icon"></i>{{ option.label }}
+                    @if (themes.preference() === option.value) {
+                      <i class="bi bi-check2 ms-auto"></i>
+                    }
+                  </button>
+                </li>
+              }
+            </ul>
+          </li>
+          <li class="nav-item dropdown">
+            <button
+              type="button"
+              class="nav-link dropdown-toggle"
+              data-bs-toggle="dropdown"
+              aria-expanded="false"
+            >
+              <i class="bi bi-person-circle me-1"></i>{{ user.displayName }}
+              @if (auth.isAdmin()) {
+                <span class="badge text-bg-secondary ms-1">Admin</span>
+              }
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li>
+                <a class="dropdown-item" routerLink="/profile" (click)="menuOpen.set(false)"
+                  >Profile</a
+                >
+              </li>
+              @if (auth.isAdmin()) {
+                <li>
+                  <a class="dropdown-item" routerLink="/admin/users" (click)="menuOpen.set(false)"
+                    >Manage users</a
+                  >
+                </li>
+                <li>
+                  <a class="dropdown-item" routerLink="/admin/groups" (click)="menuOpen.set(false)"
+                    >Manage groups</a
+                  >
+                </li>
+              }
+              <li><hr class="dropdown-divider" /></li>
+              <li>
+                <button
+                  type="button"
+                  class="dropdown-item"
+                  (click)="menuOpen.set(false); auth.logout()"
+                >
+                  Sign out
+                </button>
+              </li>
+            </ul>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+}
+
+<div class="container my-4">
+  <router-outlet></router-outlet>
+</div>

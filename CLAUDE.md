@@ -1,0 +1,161 @@
+# Project Rules — Photo UI
+
+Angular frontend for **photo-service** (`../photo-service`): the photo and video library, sharing through groups
+and tags, uploads and admin tools. Siblings: `../photo-database` (PostgreSQL + full-stack compose) and the build
+plan. Built from `../../finances-ui` (auth service, interceptor, guards, login, profile, admin users, theme).
+**Brand-new app with no outside users:** never add backward-compatibility code. Rename and remove things directly.
+
+**The backend is the source of truth.** The API reference is `../photo-service/API_DOCUMENTATION.md`; when it and
+the backend code disagree, the code wins. Before adding or changing a model field, read the matching DTO in
+`../photo-service/src/main/java/com/narvalo/photoservice/dto/`. Never invent endpoints or fields.
+
+## Identity
+- **Tech**: Angular 21 (standalone, **zoneless**, signals) · TypeScript 5.9 strict + strict templates · RxJS 7.8 ·
+  Bootstrap 5.3 + Bootstrap Icons · Vitest (via `@angular/build:unit-test`) · Prettier
+- **API**: `environment.apiUrl` — `/api/v1` in production (same origin: the shared edge Caddy routes `/api/*` to the
+  backend), `http://localhost:8080/api/v1` in development (backend CORS allows `:4200`).
+- **Google sign-in**: `environment.googleClientId` is empty until a photos OAuth client exists (empty hides the
+  button); see `../photo-service/docs/google-sign-in.md`.
+- **Deployment**: `Dockerfile` builds the bundle and serves it with Caddy on :80 (`docker/Caddyfile`: SPA fallback,
+  `no-cache` on `index.html`, immutable hashed bundles). The edge proxy (`edge/sites/photos.caddy`) sets a strict
+  CSP (`script-src 'self'`): **no inline scripts or event handlers** in `index.html`. Media will load from the S3
+  bucket origin, which the CSP must allow in `img-src`/`media-src`/`connect-src`.
+
+## Commands
+| Command | Use |
+|---|---|
+| `npm start` | Dev server on :4200 (needs the backend on :8080: `../photo-service`, `./mvnw.cmd spring-boot:test-run`) |
+| `npx ng build` | Production build — must pass with no errors or warnings |
+| `npx ng test --watch=false` | All unit tests, once |
+| `npm run format` / `npm run format:check` | Prettier over `src/` (write / verify) |
+
+After adding or removing a dependency, check `podman build .` still passes: npm on Windows can drop Linux-only
+optional peers (`@emnapi/*`) from the lockfile and the image's `npm ci` then fails. Fix it by regenerating the lock
+in Linux: `podman run --rm -v "<repo>:/app" -w /app docker.io/library/node:24-alpine npm install --package-lock-only`.
+
+After any change, run `npm run format`, then the build and the tests. All three must be clean before you call the
+work done.
+
+## Structure
+```
+src/app/
+├── components/<name>/   one folder per component: .ts + .html (+ .css only if it has styles, + .spec.ts)
+│                        library (home), login, profile, admin-users, admin-groups
+├── services/            all HTTP calls; one service per backend resource (AdminUserService in user.service.ts,
+│                        AdminGroupService in group.service.ts), plus ThemeService
+├── models/              TS types mirroring backend DTOs, plus small pure helpers (apiErrorMessage)
+├── interceptors/        auth.interceptor.ts (bearer token, refresh-and-retry, credentials on /auth)
+├── guards/              authGuard, adminGuard, guestGuard
+├── shared/              dates.ts, form-errors.ts
+└── testing/             fixtures for specs (auth-fixtures.ts, api-fixtures.ts)
+```
+Routes (`app.routes.ts`) are lazy `loadComponent`s. Everything except `/login` sits under the `authGuard` parent;
+admin pages (`/admin/users`, `/admin/groups`) also need `adminGuard`.
+
+## Core Non-Negotiables
+
+### Angular style
+- **Zoneless**: all component state lives in `signal` / `computed` / `toSignal`. Never assign plain fields inside a
+  `subscribe` and never call `ChangeDetectorRef.detectChanges()`: without zone.js the view won't update.
+- **`inject()`**, not constructor injection. Inputs use `input()` / `input.required()`.
+- Standalone components only (no NgModules; don't write `standalone: true`, it's the default). Use built-in control
+  flow (`@if`, `@for` with `track`, `@switch`), never `*ngIf`/`*ngFor`.
+- Typed reactive forms via `FormBuilder` (`nonNullable` where it fits). Cross-field rules are plain validator
+  functions on the group. Use `getRawValue()` when disabled controls must still be sent (e.g. a user's locked
+  email).
+- Read form values in templates through signals (`toSignal(control.valueChanges, { initialValue })`), not by
+  calling `form.get(...).value` in conditionals.
+- For a `<select>` whose options load asynchronously, bind `[selected]` on each `<option>`, not `[value]` on the
+  `<select>` (that runs before the options exist).
+
+### HTTP and auth
+- **Components never use `HttpClient`.** Services do, and they return Observables typed with the models.
+- Never set `Authorization` or `withCredentials` by hand: `authInterceptor` does both.
+- The access token lives **only in memory** (`AuthService`). Never put tokens in localStorage or sessionStorage.
+- Only `AuthService.refresh()` may call `/auth/refresh`. It shares one in-flight request and takes a Web Lock across
+  tabs, because a refresh token works once and reuse signs out every session from that login.
+- When the server has already ended the session (password change), call `AuthService.endSession(reason)`; the
+  login page shows why.
+- Don't add caching that could outlive a user switch (a different user must never see the previous one's data).
+- **Media URLs are presigned S3 URLs** returned by the API. They go straight into `<img>`/`<video>` or `fetch` and
+  must **never** get the `Authorization` header (the interceptor only touches `environment.apiUrl`; keep it so and
+  keep the spec proving it).
+
+### Sharing model (mirror the backend; the server enforces it anyway)
+- A user sees: their own items, everything if ADMIN, and items carrying a tag granted to one of their groups.
+- Only an item's owner edits its tags and metadata. Hide or disable those controls for everyone else.
+- Admins manage users, groups (members replaced as a whole), and tag → group grants.
+
+### Errors and UX
+- The server's error `message` is written to be shown to users. Use `apiErrorMessage(err, fallback)` for alerts;
+  for forms, use `applyServerErrors(form, err, fallback, aliases?)`, which puts `fields[]` messages under the matching
+  controls, and show them with `serverError(control) ?? '<client message>'` in `.invalid-feedback`.
+- Turn known conflicts into specific guidance (e.g. a 409 on deleting a user means "still owns media, disable
+  instead"; a 409 on a group name means "name taken").
+- Every list has loading, error and empty states. Saving buttons show a spinner and disable while in flight.
+- Accessibility: every input has a `<label for>`, icon-only buttons have `aria-label`, and status is never shown by
+  colour alone.
+
+### Styling
+- Bootstrap utility classes first; component `.css` only for what Bootstrap can't do. Use Bootstrap variables
+  (`var(--bs-…)`, `bg-body-tertiary`), not hard-coded colours.
+- Bootstrap CSS and JS are loaded from `angular.json` (`styles`/`scripts`); `src/styles.css` only imports the icons.
+  Modals and dropdowns use `data-bs-toggle`; the navbar collapse is signal-driven so it closes on navigation.
+- Keep the layout usable at phone width.
+- **Light and dark themes** (`ThemeService` sets `data-bs-theme` on `<html>`; `public/theme-init.js`, loaded by
+  `index.html`, applies the saved choice before boot). Everything must work in both. Never use classes with fixed
+  light colours (`text-bg-light`, `btn-light`, `bg-light`, `bg-white`, `text-dark`); use `bg-body-tertiary text-body`,
+  `btn-outline-secondary` and the other `--bs-body-*` tokens. Theme-dependent component CSS goes under
+  `:host-context([data-bs-theme='dark'])`, not `prefers-color-scheme`. Check visual changes in both themes.
+
+## Coding Conventions
+- Prettier (`.prettierrc`): 100-char lines, single quotes, 2-space indent, LF line endings (`.gitattributes`,
+  `.editorconfig`). `src/` is fully formatted; keep it that way with `npm run format`.
+- File names `kebab-case.component.ts`; classes `PascalCase` with a `Component`/`Service`/`Pipe` suffix; constants
+  `UPPER_SNAKE_CASE`.
+- User-facing text is sentence case and plain ("Add group", "Can't be before the start date").
+- Comment *why* (a rule from the backend, a pitfall), not *what*. Doc comments on service methods state the required
+  role and notable error statuses.
+
+## Testing
+- Vitest with globals (`describe`, `it`, `expect`, `vi`). Specs sit next to the code (`*.spec.ts`).
+- HTTP: `provideHttpClient()` + `provideHttpClientTesting()`, `HttpTestingController.expectOne(...)` and `verify()` in
+  `afterEach`. Add `withInterceptors([authInterceptor])` only when testing the interceptor.
+- Routing: `provideRouter([])`, plus a stub `ActivatedRoute`
+  (`{ snapshot: { paramMap: convertToParamMap({...}), queryParamMap: ... } }`), and
+  `vi.spyOn(router, 'navigate').mockResolvedValue(true)`.
+- Build data with `testing/api-fixtures.ts` (`user()`, `group()`, `validationError()`) and
+  `testing/auth-fixtures.ts` (`tokens()`, `TEST_USER`). Code behind the refresh lock resolves asynchronously, so
+  `await flushMicrotasks()` before expecting the request.
+- **Assert exact request bodies** for anything that saves. The backend rejects extra or missing fields, so payload
+  shape is the most valuable thing to test.
+
+### Checking against the real backend (optional, for contract changes)
+Unit tests only prove the payloads match what we *think* the server wants. To check against real code, run a
+**throwaway** backend: `cd ../photo-service` and `./mvnw.cmd spring-boot:test-run` (Testcontainers PostgreSQL, profile
+`local`; set `APP_ADMIN_EMAIL`/`APP_ADMIN_PASSWORD`, and `APP_CORS_ALLOWED_ORIGINS` for your dev-server origin). Add
+`-Dspring-boot.run.arguments=--server.port=8081` if :8080 is taken. Replay payloads with a Node script (`fetch`), then
+stop it.
+
+### Checking in a browser (for visual changes)
+Run a second dev server (`npx ng serve --port 4201`) and the throwaway backend from above, with
+`APP_CORS_ALLOWED_ORIGINS=http://localhost:4201`. Seed it over the API, then drive headless Edge
+(`msedge --headless=new --remote-debugging-port=9333`) from a Node script over the DevTools protocol.
+- If the throwaway backend is not on :8080, rewrite `http://localhost:8080` inside that browser only, with
+  `Page.addScriptToEvaluateOnNewDocument` wrapping `XMLHttpRequest.prototype.open`.
+- Headless Edge reports a dark colour scheme, so "Auto" renders dark: set `localStorage['photos-theme']` to
+  `light` and reload to check the light theme.
+- Sign in through the login form, then take screenshots at 1280px and 390px wide.
+- Record console errors and failed requests too.
+
+Stop every process you started (by PID) afterwards. Never touch a server you didn't start on :4200 or :8080.
+
+## Environment
+- Windows 11; Git Bash and PowerShell are both available. **Python and jq are not installed**: use Node, sed or
+  PowerShell for scripting.
+- `git config core.autocrlf` is `true` locally; `.gitattributes` forces LF, so ignore any leftover CRLF warnings.
+
+## Known Gaps
+- The library page is a placeholder; media browsing, upload, tags and admin scans come in the next phases.
+- Admin pages (users, groups), login and the library placeholder were checked in headless Edge (light and dark,
+  1280px and 390px); profile is covered by its inherited behaviour only.
