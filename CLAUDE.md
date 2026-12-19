@@ -40,17 +40,23 @@ work done.
 ```
 src/app/
 ├── components/<name>/   one folder per component: .ts + .html (+ .css only if it has styles, + .spec.ts)
-│                        library (home), login, profile, admin-users, admin-groups
+│                        library (home: grid, filters, bulk tags), media-viewer (overlay used by library),
+│                        upload, login, profile, admin-users, admin-groups, admin-tags
 ├── services/            all HTTP calls; one service per backend resource (AdminUserService in user.service.ts,
-│                        AdminGroupService in group.service.ts), plus ThemeService
+│                        AdminGroupService in group.service.ts, TagService + AdminTagService in tag.service.ts,
+│                        MediaService, UploadService), plus ThemeService and UploadQueueService (root-scoped
+│                        upload queue: hash → start → parts to S3 → complete; cleared on sign-out)
 ├── models/              TS types mirroring backend DTOs, plus small pure helpers (apiErrorMessage)
 ├── interceptors/        auth.interceptor.ts (bearer token, refresh-and-retry, credentials on /auth)
 ├── guards/              authGuard, adminGuard, guestGuard
-├── shared/              dates.ts, form-errors.ts
+├── shared/              dates.ts, form-errors.ts, format.ts (sizes, local dates),
+│                        hash.ts (chunked SHA-256 with hash-wasm)
 └── testing/             fixtures for specs (auth-fixtures.ts, api-fixtures.ts)
 ```
 Routes (`app.routes.ts`) are lazy `loadComponent`s. Everything except `/login` sits under the `authGuard` parent;
-admin pages (`/admin/users`, `/admin/groups`) also need `adminGuard`.
+admin pages (`/admin/users`, `/admin/groups`, `/admin/tags`) also need `adminGuard`. `/upload` is the upload page.
+Library filters live in the URL query (`q`, `from`, `to`, `tags`, `tagMode`, `owner`, `untagged`); the library
+reloads from the first page when they change and pages on with the keyset `nextCursor`.
 
 ## Core Non-Negotiables
 
@@ -77,6 +83,11 @@ admin pages (`/admin/users`, `/admin/groups`) also need `adminGuard`.
 - When the server has already ended the session (password change), call `AuthService.endSession(reason)`; the
   login page shows why.
 - Don't add caching that could outlive a user switch (a different user must never see the previous one's data).
+- **Uploads go straight to S3**: `UploadService.putPart` PUTs each chunk to its presigned URL with `HttpClient`
+  (outside `environment.apiUrl`, so no token) and reads the `ETag` response header, which the bucket's CORS must
+  expose. Files are hashed in the browser first so duplicates are skipped without sending bytes.
+- Effects that write a signal they also read loop forever (it froze the test run once): read inside
+  `untracked()`. `toObservable()` needs the injection context: call it in the constructor, not `ngOnInit`.
 - **Media URLs are presigned S3 URLs** returned by the API. They go straight into `<img>`/`<video>` or `fetch` and
   must **never** get the `Authorization` header (the interceptor only touches `environment.apiUrl`; keep it so and
   keep the spec proving it).
@@ -156,6 +167,9 @@ Stop every process you started (by PID) afterwards. Never touch a server you did
 - `git config core.autocrlf` is `true` locally; `.gitattributes` forces LF, so ignore any leftover CRLF warnings.
 
 ## Known Gaps
-- The library page is a placeholder; media browsing, upload, tags and admin scans come in the next phases.
-- Admin pages (users, groups), login and the library placeholder were checked in headless Edge (light and dark,
-  1280px and 390px); profile is covered by its inherited behaviour only.
+- Videos, admin backfill scans, trash and the timeline scrubber come in later phases. The grid uses square cells
+  (no justified layout yet) and the viewer is an overlay without its own URL.
+- Checked in headless Edge against a throwaway backend with MinIO (light and dark, 1280px and 390px): login,
+  upload (including duplicates), library, viewer with tagging, bulk tagging, tag sharing, admin users/groups.
+  Uploading in the browser uses `DOM.setFileInputFiles` over the DevTools protocol. Profile is covered by its
+  inherited behaviour only.

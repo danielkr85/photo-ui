@@ -27,6 +27,21 @@
               >Library</a
             >
           </li>
+          <li class="nav-item">
+            <a
+              class="nav-link"
+              routerLink="/upload"
+              routerLinkActive="active"
+              (click)="menuOpen.set(false)"
+              >Upload
+              @if (uploads.counts().pending) {
+                <span class="badge text-bg-primary ms-1"
+                  >{{ uploads.counts().pending
+                  }}<span class="visually-hidden"> in progress</span></span
+                >
+              }
+            </a>
+          </li>
         </ul>
 
         <ul class="navbar-nav">
@@ -88,6 +103,11 @@
                 <li>
                   <a class="dropdown-item" routerLink="/admin/groups" (click)="menuOpen.set(false)"
                     >Manage groups</a
+                  >
+                </li>
+                <li>
+                  <a class="dropdown-item" routerLink="/admin/tags" (click)="menuOpen.set(false)"
+                    >Tags and sharing</a
                   >
                 </li>
               }

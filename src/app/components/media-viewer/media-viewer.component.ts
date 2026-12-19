@@ -1,0 +1,270 @@
+import {
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  HostListener,
+  inject,
+  input,
+  OnInit,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { catchError, map, of, startWith, switchMap } from 'rxjs';
+import { apiErrorMessage } from '../../models/api-error.model';
+import {
+  MEDIA_DESCRIPTION_MAX_LENGTH,
+  MEDIA_TITLE_MAX_LENGTH,
+  MediaDetail,
+  MediaUpdateRequest,
+} from '../../models/media.model';
+import { Tag, TAG_NAME_MAX_LENGTH } from '../../models/tag.model';
+import { MediaService } from '../../services/media.service';
+import { TagService } from '../../services/tag.service';
+import { applyServerErrors, serverError } from '../../shared/form-errors';
+import {
+  formatBytes,
+  formatDateTime,
+  fromDateTimeLocal,
+  toDateTimeLocal,
+} from '../../shared/format';
+
+type Load =
+  { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'loaded'; media: MediaDetail };
+
+/**
+ * Full-screen view of one item: the preview, its details, and (for the owner only) metadata and tag editing.
+ * Arrow keys move between items, Escape closes.
+ */
+@Component({
+  selector: 'app-media-viewer',
+  imports: [ReactiveFormsModule],
+  templateUrl: './media-viewer.component.html',
+  styleUrl: './media-viewer.component.css',
+})
+export class MediaViewerComponent implements OnInit {
+  private readonly mediaService = inject(MediaService);
+  private readonly tagService = inject(TagService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly mediaId = input.required<string>();
+  readonly hasPrev = input(false);
+  readonly hasNext = input(false);
+  /** Every tag, for the tag picker. */
+  readonly allTags = input<Tag[]>([]);
+
+  readonly closed = output<void>();
+  readonly prev = output<void>();
+  readonly next = output<void>();
+  /** After the owner saved a change, so the grid can update. */
+  readonly changed = output<MediaDetail>();
+  readonly tagCreated = output<Tag>();
+
+  readonly serverError = serverError;
+  readonly formatBytes = formatBytes;
+  readonly formatDateTime = formatDateTime;
+  readonly titleMax = MEDIA_TITLE_MAX_LENGTH;
+  readonly tagNameMax = TAG_NAME_MAX_LENGTH;
+
+  readonly state = signal<Load>({ kind: 'loading' });
+  readonly media = computed(() => {
+    const s = this.state();
+    return s.kind === 'loaded' ? s.media : null;
+  });
+  readonly editing = signal(false);
+  readonly saving = signal(false);
+  readonly formError = signal<string | null>(null);
+  readonly tagError = signal<string | null>(null);
+  readonly tagSaving = signal(false);
+  readonly newTag = signal('');
+  readonly imageLoaded = signal(false);
+
+  /** Tags not on the item yet, for the picker's suggestions. */
+  readonly availableTags = computed(() => {
+    const on = new Set(this.media()?.tags.map((t) => t.id) ?? []);
+    return this.allTags().filter((t) => !on.has(t.id));
+  });
+  readonly camera = computed(() => {
+    const m = this.media();
+    if (!m) {
+      return null;
+    }
+    const body = [m.cameraMake, m.cameraModel]
+      .filter(Boolean)
+      .join(' ')
+      // "Apple iPhone 13" not "Apple Apple iPhone 13" when the model repeats the make.
+      .replace(/^(\S+) \1 /i, '$1 ');
+    const settings = [
+      m.fNumber ? `ƒ/${m.fNumber}` : null,
+      m.exposureTime ? `${m.exposureTime} s` : null,
+      m.focalLength ? `${m.focalLength} mm` : null,
+      m.iso ? `ISO ${m.iso}` : null,
+    ].filter(Boolean);
+    return body || settings.length ? { body, lens: m.lens, settings: settings.join(' · ') } : null;
+  });
+
+  readonly form = inject(FormBuilder).nonNullable.group({
+    title: ['', Validators.maxLength(MEDIA_TITLE_MAX_LENGTH)],
+    description: ['', Validators.maxLength(MEDIA_DESCRIPTION_MAX_LENGTH)],
+    takenAt: ['', Validators.required],
+  });
+  /** takenAt as shown when editing started; only sent if the owner changed it. */
+  private initialTakenAt = '';
+
+  private readonly closeButton = viewChild<ElementRef<HTMLButtonElement>>('closeButton');
+
+  constructor() {
+    // toObservable needs the injection context; it emits once inputs are set.
+    toObservable(this.mediaId)
+      .pipe(
+        switchMap((id) =>
+          this.mediaService.getMedia(id).pipe(
+            map((media): Load => ({ kind: 'loaded', media })),
+            catchError((err) =>
+              of<Load>({
+                kind: 'error',
+                message:
+                  err?.status === 404
+                    ? 'This item no longer exists or is no longer shared with you.'
+                    : apiErrorMessage(err, 'Failed to load this item.'),
+              }),
+            ),
+            startWith<Load>({ kind: 'loading' }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((state) => {
+        this.state.set(state);
+        this.imageLoaded.set(false);
+        this.editing.set(false);
+        this.tagError.set(null);
+        this.newTag.set('');
+      });
+  }
+
+  ngOnInit(): void {
+    queueMicrotask(() => this.closeButton()?.nativeElement.focus());
+    // The page behind must not scroll while the viewer covers it.
+    document.body.classList.add('overflow-hidden');
+    this.destroyRef.onDestroy(() => document.body.classList.remove('overflow-hidden'));
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  onKey(event: KeyboardEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) {
+      return;
+    }
+    if (event.key === 'Escape') {
+      this.closed.emit();
+    } else if (event.key === 'ArrowLeft' && this.hasPrev()) {
+      this.prev.emit();
+    } else if (event.key === 'ArrowRight' && this.hasNext()) {
+      this.next.emit();
+    }
+  }
+
+  startEdit(media: MediaDetail): void {
+    this.initialTakenAt = toDateTimeLocal(media.takenAt);
+    this.form.reset({
+      title: media.title ?? '',
+      description: media.description ?? '',
+      takenAt: this.initialTakenAt,
+    });
+    this.formError.set(null);
+    this.editing.set(true);
+  }
+
+  save(media: MediaDetail): void {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    const v = this.form.getRawValue();
+    const request: MediaUpdateRequest = {
+      title: v.title.trim() || null,
+      description: v.description.trim() || null,
+    };
+    if (v.takenAt !== this.initialTakenAt) {
+      request.takenAt = fromDateTimeLocal(v.takenAt);
+    }
+    this.saving.set(true);
+    this.formError.set(null);
+    this.mediaService.updateMedia(media.id, request).subscribe({
+      next: (updated) => {
+        this.loaded(updated);
+        this.editing.set(false);
+        this.saving.set(false);
+      },
+      error: (err) => {
+        this.formError.set(applyServerErrors(this.form, err, 'Failed to save the changes.'));
+        this.saving.set(false);
+      },
+    });
+  }
+
+  removeTag(media: MediaDetail, tag: Tag): void {
+    this.saveTags(
+      media,
+      media.tags.filter((t) => t.id !== tag.id).map((t) => t.id),
+    );
+  }
+
+  /** Adds an existing tag by name (case-insensitive), or creates it first. */
+  addTag(media: MediaDetail): void {
+    const name = this.newTag().trim().replace(/\s+/g, ' ');
+    if (!name) {
+      return;
+    }
+    if (media.tags.some((t) => t.name.toLowerCase() === name.toLowerCase())) {
+      this.newTag.set('');
+      return;
+    }
+    const existing = this.allTags().find((t) => t.name.toLowerCase() === name.toLowerCase());
+    if (existing) {
+      this.saveTags(media, [...media.tags.map((t) => t.id), existing.id]);
+      return;
+    }
+    this.tagSaving.set(true);
+    this.tagError.set(null);
+    this.tagService.createTag({ name }).subscribe({
+      next: (tag) => {
+        this.tagCreated.emit(tag);
+        this.saveTags(media, [...media.tags.map((t) => t.id), tag.id]);
+      },
+      error: (err) => {
+        this.tagError.set(apiErrorMessage(err, 'Failed to create the tag.'));
+        this.tagSaving.set(false);
+      },
+    });
+  }
+
+  sharedWith(tag: Tag): string {
+    return tag.sharedWith.map((g) => g.name).join(', ');
+  }
+
+  private saveTags(media: MediaDetail, tagIds: number[]): void {
+    this.tagSaving.set(true);
+    this.tagError.set(null);
+    this.mediaService.setTags(media.id, { tagIds: [...tagIds].sort((a, b) => a - b) }).subscribe({
+      next: (updated) => {
+        this.loaded(updated);
+        this.newTag.set('');
+        this.tagSaving.set(false);
+      },
+      error: (err) => {
+        this.tagError.set(apiErrorMessage(err, 'Failed to update the tags.'));
+        this.tagSaving.set(false);
+      },
+    });
+  }
+
+  private loaded(media: MediaDetail): void {
+    this.state.set({ kind: 'loaded', media });
+    this.changed.emit(media);
+  }
+}

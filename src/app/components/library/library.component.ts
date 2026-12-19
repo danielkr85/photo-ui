@@ -1,28 +1,385 @@
-import { Component, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  OnInit,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
+import { forkJoin, Subscription } from 'rxjs';
+import { apiErrorMessage } from '../../models/api-error.model';
+import { MediaDetail, MediaFilter, MediaSummary } from '../../models/media.model';
+import { Tag } from '../../models/tag.model';
 import { AuthService } from '../../services/auth.service';
+import { MediaService } from '../../services/media.service';
+import { TagService } from '../../services/tag.service';
+import { UploadQueueService } from '../../services/upload-queue.service';
+import { isIsoDate } from '../../shared/dates';
+import { formatDay, localDayKey } from '../../shared/format';
+import { MediaViewerComponent } from '../media-viewer/media-viewer.component';
 
-/** Home page. The photo grid, filters and uploads arrive with the media library (phase 2). */
+const PAGE_SIZE = 60;
+/** How often items still processing are re-checked. */
+const PROCESSING_POLL_MS = 4000;
+
+/** Library filters as they appear in the URL (so filtered views can be bookmarked and survive reloads). */
+export function filterFromParams(params: ParamMap): MediaFilter {
+  const tags = (params.get('tags') ?? '')
+    .split(',')
+    .map(Number)
+    .filter((n) => Number.isInteger(n) && n > 0);
+  const owner = params.get('owner');
+  return {
+    q: params.get('q') ?? undefined,
+    from: isIsoDate(params.get('from')) ? params.get('from')! : undefined,
+    to: isIsoDate(params.get('to')) ? params.get('to')! : undefined,
+    tags: tags.length ? tags : undefined,
+    tagMode: params.get('tagMode') === 'all' ? 'all' : 'any',
+    owner: owner === 'me' || owner === 'others' ? owner : undefined,
+    untagged: params.get('untagged') === 'true' || undefined,
+  };
+}
+
+function filterToParams(f: MediaFilter): Record<string, string | null> {
+  return {
+    q: f.q?.trim() || null,
+    from: f.from || null,
+    to: f.to || null,
+    tags: f.tags?.length ? f.tags.join(',') : null,
+    tagMode: f.tags?.length && f.tagMode === 'all' ? 'all' : null,
+    owner: f.owner || null,
+    untagged: f.untagged ? 'true' : null,
+  };
+}
+
+interface DayGroup {
+  key: string;
+  label: string;
+  items: MediaSummary[];
+}
+
+/**
+ * Home page: everything the user can see, newest first, grouped by day, with filters in the URL, endless
+ * scrolling (keyset pages), a full-screen viewer and bulk tagging of the user's own items.
+ */
 @Component({
   selector: 'app-library',
-  imports: [RouterLink],
-  template: `
-    <h2 class="h3 mb-3">Library</h2>
-    <div class="card bg-body-tertiary border-0">
-      <div class="card-body p-4 text-center">
-        <i class="bi bi-images display-5 text-body-secondary" aria-hidden="true"></i>
-        <p class="mt-3 mb-1">No photos or videos yet.</p>
-        <p class="text-muted small mb-0">
-          Uploading and browsing are coming next.
-          @if (auth.isAdmin()) {
-            Meanwhile you can set up <a routerLink="/admin/users">users</a> and
-            <a routerLink="/admin/groups">groups</a>.
-          }
-        </p>
-      </div>
-    </div>
-  `,
+  imports: [RouterLink, MediaViewerComponent],
+  templateUrl: './library.component.html',
+  styleUrl: './library.component.css',
 })
-export class LibraryComponent {
+export class LibraryComponent implements OnInit {
   protected readonly auth = inject(AuthService);
+  private readonly mediaService = inject(MediaService);
+  private readonly tagService = inject(TagService);
+  private readonly uploadQueue = inject(UploadQueueService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private readonly params = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+  readonly filter = computed(() => filterFromParams(this.params()));
+  readonly filtering = computed(() =>
+    Object.values(filterToParams(this.filter())).some((v) => v !== null),
+  );
+
+  readonly items = signal<MediaSummary[]>([]);
+  readonly nextCursor = signal<string | null>(null);
+  readonly loading = signal(false);
+  readonly error = signal<string | null>(null);
+  readonly loaded = signal(false);
+  readonly tags = signal<Tag[]>([]);
+  readonly showFilters = signal(false);
+  /** Uploads finished since this list was loaded. */
+  readonly newUploads = signal(0);
+
+  readonly days = computed<DayGroup[]>(() => {
+    const groups: DayGroup[] = [];
+    for (const item of this.items()) {
+      const key = localDayKey(item.takenAt);
+      const last = groups.at(-1);
+      if (last?.key === key) {
+        last.items.push(item);
+      } else {
+        groups.push({ key, label: formatDay(item.takenAt), items: [item] });
+      }
+    }
+    return groups;
+  });
+  readonly tagNames = computed(() => new Map(this.tags().map((t) => [t.id, t.name])));
+
+  // Viewer
+  readonly viewing = signal<string | null>(null);
+  readonly viewIndex = computed(() => {
+    const id = this.viewing();
+    return id ? this.items().findIndex((i) => i.id === id) : -1;
+  });
+
+  // Bulk tagging of the user's own items
+  readonly selecting = signal(false);
+  readonly selected = signal<ReadonlySet<string>>(new Set());
+  readonly bulkTagId = signal<number | null>(null);
+  readonly bulkSaving = signal(false);
+  readonly bulkMessage = signal<{ kind: 'success' | 'danger'; text: string } | null>(null);
+
+  private pageRequest: Subscription | null = null;
+  private readonly sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
+  private observer: IntersectionObserver | null = null;
+
+  constructor() {
+    // Reload from the first page whenever the filters (URL) change.
+    effect(() => {
+      const filter = this.filter();
+      untracked(() => this.reload(filter));
+    });
+    // Offer a refresh when uploads finish while the library is open.
+    let seen = this.uploadQueue.completed();
+    effect(() => {
+      const completed = this.uploadQueue.completed();
+      if (completed > seen) {
+        untracked(() => this.newUploads.update((n) => n + completed - seen));
+        seen = completed;
+      }
+    });
+    // Endless scrolling: load the next page when the sentinel below the grid comes into view.
+    effect(() => {
+      const el = this.sentinel()?.nativeElement;
+      this.observer?.disconnect();
+      if (el && typeof IntersectionObserver !== 'undefined') {
+        this.observer = new IntersectionObserver(
+          (entries) => {
+            if (entries.some((e) => e.isIntersecting)) {
+              this.loadMore();
+            }
+          },
+          { rootMargin: '800px' },
+        );
+        this.observer.observe(el);
+      }
+    });
+    this.destroyRef.onDestroy(() => this.observer?.disconnect());
+  }
+
+  ngOnInit(): void {
+    this.tagService.getTags().subscribe({
+      next: (tags) => this.tags.set(tags),
+      error: () => {}, // filters and pickers just show no tags; the grid reports its own errors
+    });
+    const timer = setInterval(() => this.refreshProcessing(), PROCESSING_POLL_MS);
+    this.destroyRef.onDestroy(() => clearInterval(timer));
+  }
+
+  setFilter(changes: Partial<MediaFilter>): void {
+    const next = { ...this.filter(), ...changes };
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: filterToParams(next),
+      replaceUrl: true,
+    });
+  }
+
+  toggleTagFilter(id: number, on: boolean): void {
+    const current = this.filter().tags ?? [];
+    const tags = on ? [...current, id] : current.filter((t) => t !== id);
+    this.setFilter({ tags: tags.length ? tags : undefined });
+  }
+
+  clearFilters(): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+  }
+
+  refresh(): void {
+    this.reload(this.filter());
+  }
+
+  retry(): void {
+    this.error.set(null);
+    if (this.items().length) {
+      this.loadMore();
+    } else {
+      this.refresh();
+    }
+  }
+
+  loadMore(): void {
+    const cursor = this.nextCursor();
+    if (!cursor || this.loading() || this.error()) {
+      return;
+    }
+    this.fetch(this.filter(), cursor);
+  }
+
+  // --- viewer ---
+
+  open(item: MediaSummary): void {
+    if (this.selecting()) {
+      this.toggleSelected(item);
+      return;
+    }
+    this.viewing.set(item.id);
+  }
+
+  step(delta: number): void {
+    const next = this.items()[this.viewIndex() + delta];
+    if (next) {
+      this.viewing.set(next.id);
+      if (delta > 0 && this.viewIndex() >= this.items().length - 5) {
+        this.loadMore();
+      }
+    }
+  }
+
+  onChanged(detail: MediaDetail): void {
+    this.items.update((items) =>
+      items.map((i) =>
+        i.id === detail.id
+          ? {
+              ...i,
+              title: detail.title,
+              takenAt: detail.takenAt,
+              status: detail.status,
+              thumbUrl: detail.thumbUrl,
+              width: detail.width,
+              height: detail.height,
+            }
+          : i,
+      ),
+    );
+  }
+
+  onTagCreated(tag: Tag): void {
+    this.tags.update((tags) =>
+      [...tags.filter((t) => t.id !== tag.id), tag].sort((a, b) => a.name.localeCompare(b.name)),
+    );
+  }
+
+  // --- selection and bulk tags ---
+
+  startSelecting(): void {
+    this.selecting.set(true);
+    this.selected.set(new Set());
+    this.bulkMessage.set(null);
+  }
+
+  stopSelecting(): void {
+    this.selecting.set(false);
+    this.selected.set(new Set());
+  }
+
+  toggleSelected(item: MediaSummary): void {
+    if (!item.mine) {
+      return; // only the owner tags an item
+    }
+    this.selected.update((current) => {
+      const next = new Set(current);
+      if (next.has(item.id)) {
+        next.delete(item.id);
+      } else {
+        next.add(item.id);
+      }
+      return next;
+    });
+  }
+
+  selectDay(day: DayGroup): void {
+    this.selected.update((current) => {
+      const next = new Set(current);
+      day.items.filter((i) => i.mine).forEach((i) => next.add(i.id));
+      return next;
+    });
+  }
+
+  bulkTag(action: 'add' | 'remove'): void {
+    const tagId = this.bulkTagId();
+    const mediaIds = [...this.selected()];
+    if (tagId === null || mediaIds.length === 0) {
+      return;
+    }
+    this.bulkSaving.set(true);
+    this.bulkMessage.set(null);
+    this.mediaService
+      .bulkTags({
+        mediaIds,
+        add: action === 'add' ? [tagId] : [],
+        remove: action === 'remove' ? [tagId] : [],
+      })
+      .subscribe({
+        next: ({ updated }) => {
+          const name = this.tagNames().get(tagId) ?? 'the tag';
+          this.bulkMessage.set({
+            kind: 'success',
+            text: `${action === 'add' ? 'Added' : 'Removed'} “${name}” ${action === 'add' ? 'to' : 'from'} ${updated} ${updated === 1 ? 'item' : 'items'}.`,
+          });
+          this.bulkSaving.set(false);
+          // Tag filters may no longer match what's on screen.
+          const f = this.filter();
+          if (f.tags?.length || f.untagged) {
+            this.refresh();
+          }
+        },
+        error: (err) => {
+          this.bulkMessage.set({
+            kind: 'danger',
+            text: apiErrorMessage(err, 'Failed to update the tags. Nothing was changed.'),
+          });
+          this.bulkSaving.set(false);
+        },
+      });
+  }
+
+  private reload(filter: MediaFilter): void {
+    this.items.set([]);
+    this.nextCursor.set(null);
+    this.loaded.set(false);
+    this.newUploads.set(0);
+    this.selected.set(new Set());
+    this.fetch(filter, null);
+  }
+
+  private fetch(filter: MediaFilter, cursor: string | null): void {
+    this.pageRequest?.unsubscribe();
+    this.loading.set(true);
+    this.error.set(null);
+    this.pageRequest = this.mediaService
+      .getPage(filter, cursor, PAGE_SIZE)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => {
+          this.items.update((items) => (cursor ? [...items, ...page.items] : page.items));
+          this.nextCursor.set(page.nextCursor);
+          this.loading.set(false);
+          this.loaded.set(true);
+        },
+        error: (err) => {
+          this.error.set(apiErrorMessage(err, 'Failed to load the library.'));
+          this.loading.set(false);
+          this.loaded.set(true);
+        },
+      });
+  }
+
+  /** Items that were still processing get their thumbnails as soon as they are ready. */
+  private refreshProcessing(): void {
+    const processing = this.items()
+      .filter((i) => i.status === 'PROCESSING')
+      .slice(0, 10);
+    if (processing.length === 0) {
+      return;
+    }
+    forkJoin(processing.map((i) => this.mediaService.getMedia(i.id)))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (details) =>
+          details.filter((d) => d.status !== 'PROCESSING').forEach((d) => this.onChanged(d)),
+        error: () => {}, // try again on the next tick
+      });
+  }
 }

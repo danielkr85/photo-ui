@@ -10,6 +10,11 @@ const appRoutes: Routes = [
       import('./components/library/library.component').then((m) => m.LibraryComponent),
   },
   {
+    path: 'upload',
+    loadComponent: () =>
+      import('./components/upload/upload.component').then((m) => m.UploadComponent),
+  },
+  {
     path: 'profile',
     loadComponent: () =>
       import('./components/profile/profile.component').then((m) => m.ProfileComponent),
@@ -27,6 +32,12 @@ const appRoutes: Routes = [
       import('./components/admin-groups/admin-groups.component').then(
         (m) => m.AdminGroupsComponent,
       ),
+  },
+  {
+    path: 'admin/tags',
+    canActivate: [adminGuard],
+    loadComponent: () =>
+      import('./components/admin-tags/admin-tags.component').then((m) => m.AdminTagsComponent),
   },
 ];
 

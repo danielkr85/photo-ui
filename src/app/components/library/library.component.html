@@ -1,0 +1,346 @@
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  <h2 class="h3 mb-0 me-auto">Library</h2>
+  <button
+    type="button"
+    class="btn btn-outline-secondary btn-sm d-lg-none"
+    (click)="showFilters.update((v) => !v)"
+    [attr.aria-expanded]="showFilters()"
+    aria-controls="libraryFilters"
+  >
+    <i class="bi bi-funnel me-1"></i>Filters
+    @if (filtering()) {
+      <span class="badge text-bg-primary ms-1">On</span>
+    }
+  </button>
+  @if (selecting()) {
+    <button type="button" class="btn btn-outline-secondary btn-sm" (click)="stopSelecting()">
+      Done
+    </button>
+  } @else {
+    <button
+      type="button"
+      class="btn btn-outline-secondary btn-sm"
+      (click)="startSelecting()"
+      [disabled]="items().length === 0"
+    >
+      <i class="bi bi-check2-square me-1"></i>Select
+    </button>
+  }
+  <a class="btn btn-primary btn-sm" routerLink="/upload"
+    ><i class="bi bi-cloud-arrow-up me-1"></i>Upload</a
+  >
+</div>
+
+<!-- Filters (always shown on large screens, toggled on small ones) -->
+<div
+  id="libraryFilters"
+  class="card bg-body-tertiary border-0 mb-3 d-lg-block"
+  [class.d-none]="!showFilters()"
+>
+  <div class="card-body py-2">
+    <div class="row g-2 align-items-end">
+      <div class="col-12 col-lg-3">
+        <label for="filterQ" class="form-label small mb-1">Search</label>
+        <input
+          id="filterQ"
+          type="search"
+          class="form-control form-control-sm"
+          placeholder="Title, description or file name"
+          [value]="filter().q ?? ''"
+          (change)="setFilter({ q: $any($event.target).value || undefined })"
+        />
+      </div>
+      <div class="col-6 col-lg-2">
+        <label for="filterFrom" class="form-label small mb-1">From</label>
+        <input
+          id="filterFrom"
+          type="date"
+          class="form-control form-control-sm"
+          [value]="filter().from ?? ''"
+          (change)="setFilter({ from: $any($event.target).value || undefined })"
+        />
+      </div>
+      <div class="col-6 col-lg-2">
+        <label for="filterTo" class="form-label small mb-1">To</label>
+        <input
+          id="filterTo"
+          type="date"
+          class="form-control form-control-sm"
+          [value]="filter().to ?? ''"
+          (change)="setFilter({ to: $any($event.target).value || undefined })"
+        />
+      </div>
+      <div class="col-6 col-lg-2">
+        <label for="filterOwner" class="form-label small mb-1">Owner</label>
+        <select
+          id="filterOwner"
+          class="form-select form-select-sm"
+          (change)="setFilter({ owner: $any($event.target).value || undefined })"
+        >
+          <option value="" [selected]="!filter().owner">Everyone</option>
+          <option value="me" [selected]="filter().owner === 'me'">Mine</option>
+          <option value="others" [selected]="filter().owner === 'others'">Shared with me</option>
+        </select>
+      </div>
+      <div class="col-6 col-lg-2">
+        <span class="form-label small mb-1 d-block" id="filterTagsLabel">Tags</span>
+        <div class="dropdown">
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm w-100 dropdown-toggle text-truncate"
+            data-bs-toggle="dropdown"
+            data-bs-auto-close="outside"
+            aria-expanded="false"
+            aria-describedby="filterTagsLabel"
+          >
+            @if (filter().untagged) {
+              Untagged
+            } @else if (filter().tags?.length) {
+              {{ filter().tags!.length }} selected
+            } @else {
+              Any
+            }
+          </button>
+          <div class="dropdown-menu p-2 tag-menu">
+            <div class="form-check mb-2">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                id="filterUntagged"
+                [checked]="!!filter().untagged"
+                (change)="
+                  setFilter({ untagged: $any($event.target).checked || undefined, tags: undefined })
+                "
+              />
+              <label class="form-check-label" for="filterUntagged">Only untagged</label>
+            </div>
+            @if (!filter().untagged) {
+              @if (tags().length === 0) {
+                <p class="small text-muted mb-0">No tags yet.</p>
+              } @else {
+                <div class="btn-group btn-group-sm w-100 mb-2" role="group" aria-label="Match">
+                  <button
+                    type="button"
+                    class="btn"
+                    [class.btn-secondary]="filter().tagMode !== 'all'"
+                    [class.btn-outline-secondary]="filter().tagMode === 'all'"
+                    [attr.aria-pressed]="filter().tagMode !== 'all'"
+                    (click)="setFilter({ tagMode: 'any' })"
+                  >
+                    Any of
+                  </button>
+                  <button
+                    type="button"
+                    class="btn"
+                    [class.btn-secondary]="filter().tagMode === 'all'"
+                    [class.btn-outline-secondary]="filter().tagMode !== 'all'"
+                    [attr.aria-pressed]="filter().tagMode === 'all'"
+                    (click)="setFilter({ tagMode: 'all' })"
+                  >
+                    All of
+                  </button>
+                </div>
+                <div class="tag-list overflow-auto">
+                  @for (tag of tags(); track tag.id) {
+                    <div class="form-check">
+                      <input
+                        class="form-check-input"
+                        type="checkbox"
+                        [id]="'filterTag' + tag.id"
+                        [checked]="filter().tags?.includes(tag.id) ?? false"
+                        (change)="toggleTagFilter(tag.id, $any($event.target).checked)"
+                      />
+                      <label class="form-check-label" [for]="'filterTag' + tag.id">{{
+                        tag.name
+                      }}</label>
+                    </div>
+                  }
+                </div>
+              }
+            }
+          </div>
+        </div>
+      </div>
+      <div class="col-12 col-lg-1 d-grid">
+        <button
+          type="button"
+          class="btn btn-link btn-sm"
+          (click)="clearFilters()"
+          [disabled]="!filtering()"
+        >
+          Clear
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+@if (selecting()) {
+  <div class="bulk-bar card shadow-sm mb-3">
+    <div class="card-body py-2 d-flex flex-wrap align-items-center gap-2">
+      <span class="me-2" aria-live="polite">
+        <strong>{{ selected().size }}</strong> selected
+        <span class="text-muted small d-none d-md-inline"
+          >· only your own items can be selected</span
+        >
+      </span>
+      <label for="bulkTag" class="visually-hidden">Tag</label>
+      <select
+        id="bulkTag"
+        class="form-select form-select-sm w-auto"
+        (change)="bulkTagId.set($any($event.target).value ? +$any($event.target).value : null)"
+      >
+        <option value="" [selected]="bulkTagId() === null">Choose a tag…</option>
+        @for (tag of tags(); track tag.id) {
+          <option [value]="tag.id" [selected]="bulkTagId() === tag.id">{{ tag.name }}</option>
+        }
+      </select>
+      <button
+        type="button"
+        class="btn btn-primary btn-sm"
+        (click)="bulkTag('add')"
+        [disabled]="bulkSaving() || bulkTagId() === null || selected().size === 0"
+      >
+        @if (bulkSaving()) {
+          <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+        }
+        Add tag
+      </button>
+      <button
+        type="button"
+        class="btn btn-outline-secondary btn-sm"
+        (click)="bulkTag('remove')"
+        [disabled]="bulkSaving() || bulkTagId() === null || selected().size === 0"
+      >
+        Remove tag
+      </button>
+      @if (tags().length === 0) {
+        <span class="small text-muted">Create a tag from a photo's details first.</span>
+      }
+    </div>
+    @if (bulkMessage(); as msg) {
+      <div class="alert py-2 mb-0 rounded-top-0" [class]="'alert-' + msg.kind" role="status">
+        {{ msg.text }}
+      </div>
+    }
+  </div>
+}
+
+@if (newUploads() > 0) {
+  <div class="alert alert-info d-flex align-items-center gap-2 py-2" role="status">
+    <i class="bi bi-cloud-check" aria-hidden="true"></i>
+    {{ newUploads() }} new {{ newUploads() === 1 ? 'upload' : 'uploads' }}.
+    <button type="button" class="btn btn-sm btn-outline-primary ms-auto" (click)="refresh()">
+      Show
+    </button>
+  </div>
+}
+
+@if (error()) {
+  <div class="alert alert-danger d-flex align-items-center gap-2" role="alert">
+    {{ error() }}
+    <button type="button" class="btn btn-sm btn-outline-danger ms-auto" (click)="retry()">
+      Retry
+    </button>
+  </div>
+}
+
+@if (loaded() && items().length === 0 && !error()) {
+  <div class="card bg-body-tertiary border-0">
+    <div class="card-body p-4 text-center">
+      <i class="bi bi-images display-5 text-body-secondary" aria-hidden="true"></i>
+      @if (filtering()) {
+        <p class="mt-3 mb-2">Nothing matches these filters.</p>
+        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="clearFilters()">
+          Clear filters
+        </button>
+      } @else {
+        <p class="mt-3 mb-1">No photos yet.</p>
+        <p class="text-muted small mb-3">
+          Upload your own, or ask an admin to share a tag with one of your groups.
+        </p>
+        <a class="btn btn-primary btn-sm" routerLink="/upload">Upload photos</a>
+      }
+    </div>
+  </div>
+}
+
+@for (day of days(); track day.key) {
+  <section class="mb-4" [attr.aria-label]="day.label">
+    <div class="d-flex align-items-center gap-2 mb-2">
+      <h3 class="h6 mb-0">{{ day.label }}</h3>
+      @if (selecting()) {
+        <button type="button" class="btn btn-link btn-sm p-0" (click)="selectDay(day)">
+          Select mine
+        </button>
+      }
+    </div>
+    <div class="grid">
+      @for (item of day.items; track item.id) {
+        <button
+          type="button"
+          class="cell"
+          [class.selected]="selected().has(item.id)"
+          [class.locked]="selecting() && !item.mine"
+          [attr.aria-pressed]="selecting() ? selected().has(item.id) : null"
+          [attr.aria-label]="
+            (item.title ?? 'Photo') +
+            (selecting() && !item.mine ? ' (not yours: only the owner can tag it)' : '')
+          "
+          [title]="selecting() && !item.mine ? 'Only the owner can tag this' : (item.title ?? '')"
+          (click)="open(item)"
+        >
+          @if (item.thumbUrl) {
+            <img [src]="item.thumbUrl" alt="" loading="lazy" decoding="async" />
+          } @else if (item.status === 'FAILED') {
+            <span class="placeholder-content">
+              <i class="bi bi-exclamation-triangle fs-4" aria-hidden="true"></i>Failed
+            </span>
+          } @else {
+            <span class="placeholder-content">
+              <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Processing
+            </span>
+          }
+          @if (selecting() && item.mine) {
+            <i
+              class="check bi"
+              [class.bi-check-circle-fill]="selected().has(item.id)"
+              [class.bi-circle]="!selected().has(item.id)"
+              aria-hidden="true"
+            ></i>
+          }
+        </button>
+      }
+    </div>
+  </section>
+}
+
+@if (loading()) {
+  <div class="text-center my-4">
+    <div class="spinner-border text-secondary" role="status">
+      <span class="visually-hidden">Loading…</span>
+    </div>
+  </div>
+}
+
+@if (nextCursor() && !loading() && !error()) {
+  <div #sentinel class="text-center my-4">
+    <button type="button" class="btn btn-outline-secondary btn-sm" (click)="loadMore()">
+      Load more
+    </button>
+  </div>
+}
+
+@if (viewing(); as id) {
+  <app-media-viewer
+    [mediaId]="id"
+    [hasPrev]="viewIndex() > 0"
+    [hasNext]="viewIndex() >= 0 && viewIndex() < items().length - 1"
+    [allTags]="tags()"
+    (closed)="viewing.set(null)"
+    (prev)="step(-1)"
+    (next)="step(1)"
+    (changed)="onChanged($event)"
+    (tagCreated)="onTagCreated($event)"
+  />
+}

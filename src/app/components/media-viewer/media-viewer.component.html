@@ -1,0 +1,292 @@
+<div class="viewer" role="dialog" aria-modal="true" aria-label="Photo viewer">
+  <div class="stage">
+    <button
+      #closeButton
+      type="button"
+      class="btn btn-dark btn-sm close-button"
+      (click)="closed.emit()"
+      aria-label="Close viewer"
+    >
+      <i class="bi bi-x-lg"></i>
+    </button>
+
+    @switch (state().kind) {
+      @case ('loading') {
+        <div class="spinner-border text-light" role="status">
+          <span class="visually-hidden">Loading…</span>
+        </div>
+      }
+      @case ('error') {
+        <p class="text-light px-4 text-center mb-0">
+          <i class="bi bi-exclamation-triangle me-1"></i>{{ $any(state()).message }}
+        </p>
+      }
+    }
+
+    @if (media(); as m) {
+      @if (m.previewUrl ?? m.thumbUrl; as src) {
+        @if (!imageLoaded()) {
+          <div class="spinner-border text-light position-absolute" role="status">
+            <span class="visually-hidden">Loading image…</span>
+          </div>
+        }
+        <img [src]="src" [alt]="m.title ?? m.originalFilename" (load)="imageLoaded.set(true)" />
+      } @else if (m.status === 'FAILED') {
+        <p class="text-light px-4 text-center mb-0">
+          <i class="bi bi-exclamation-triangle me-1"></i>No preview: {{ m.processingError }}
+        </p>
+      } @else {
+        <p class="text-light mb-0">
+          <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Preparing
+          the preview…
+        </p>
+      }
+    }
+
+    @if (hasPrev()) {
+      <button type="button" class="stage-button prev" (click)="prev.emit()" aria-label="Previous">
+        <i class="bi bi-chevron-left"></i>
+      </button>
+    }
+    @if (hasNext()) {
+      <button type="button" class="stage-button next" (click)="next.emit()" aria-label="Next">
+        <i class="bi bi-chevron-right"></i>
+      </button>
+    }
+  </div>
+
+  <aside class="panel p-4">
+    @if (media(); as m) {
+      @if (editing()) {
+        <form [formGroup]="form" (ngSubmit)="save(m)" novalidate class="mb-4">
+          @if (formError()) {
+            <div class="alert alert-danger py-2" role="alert">{{ formError() }}</div>
+          }
+          <div class="mb-3">
+            <label for="mediaTitle" class="form-label">Title</label>
+            <input
+              id="mediaTitle"
+              type="text"
+              class="form-control"
+              formControlName="title"
+              autocomplete="off"
+              [class.is-invalid]="form.controls.title.invalid && form.controls.title.touched"
+            />
+            <div class="invalid-feedback">
+              {{ serverError(form.controls.title) ?? 'Use at most ' + titleMax + ' characters.' }}
+            </div>
+          </div>
+          <div class="mb-3">
+            <label for="mediaDescription" class="form-label">Description</label>
+            <textarea
+              id="mediaDescription"
+              class="form-control"
+              rows="3"
+              formControlName="description"
+              [class.is-invalid]="
+                form.controls.description.invalid && form.controls.description.touched
+              "
+            ></textarea>
+            <div class="invalid-feedback">
+              {{ serverError(form.controls.description) ?? 'Use at most 4000 characters.' }}
+            </div>
+          </div>
+          <div class="mb-3">
+            <label for="mediaTakenAt" class="form-label">Taken</label>
+            <input
+              id="mediaTakenAt"
+              type="datetime-local"
+              class="form-control"
+              formControlName="takenAt"
+              [class.is-invalid]="form.controls.takenAt.invalid && form.controls.takenAt.touched"
+            />
+            <div class="invalid-feedback">
+              {{ serverError(form.controls.takenAt) ?? 'Enter a date and time.' }}
+            </div>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary btn-sm" [disabled]="saving()">
+              @if (saving()) {
+                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+              }
+              Save
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline-secondary btn-sm"
+              (click)="editing.set(false)"
+              [disabled]="saving()"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      } @else {
+        <div class="d-flex align-items-start gap-2 mb-1">
+          <h2 class="h5 mb-0 flex-grow-1 text-break">{{ m.title ?? m.originalFilename }}</h2>
+          @if (m.canEdit) {
+            <button
+              type="button"
+              class="btn btn-outline-secondary btn-sm"
+              (click)="startEdit(m)"
+              aria-label="Edit title, description and date"
+            >
+              <i class="bi bi-pencil"></i>
+            </button>
+          }
+        </div>
+        <p class="text-muted small mb-3">
+          {{ formatDateTime(m.takenAt) }}
+          @if (m.takenAtSource === 'FILE_MTIME' || m.takenAtSource === 'UPLOAD') {
+            <span title="The file has no capture date; this is its file or upload date">
+              (approximate)</span
+            >
+          }
+        </p>
+        @if (m.description) {
+          <p class="mb-3 pre-line">{{ m.description }}</p>
+        }
+      }
+
+      @if (m.status === 'PROCESSING') {
+        <div class="alert alert-info py-2 small" role="status">
+          <i class="bi bi-hourglass-split me-1"></i>Still processing: the preview and camera details
+          appear shortly.
+        </div>
+      } @else if (m.status === 'FAILED') {
+        <div class="alert alert-warning py-2 small" role="status">
+          <i class="bi bi-exclamation-triangle me-1"></i>{{ m.processingError }}
+        </div>
+      }
+
+      <h3 class="h6 text-body-secondary text-uppercase small mt-4">Tags</h3>
+      @if (tagError()) {
+        <div class="alert alert-danger py-2 small" role="alert">{{ tagError() }}</div>
+      }
+      @if (m.tags.length === 0) {
+        <p class="text-muted small mb-2">
+          No tags.
+          @if (m.canEdit) {
+            Only you can see this item until it has a tag that is shared with a group.
+          }
+        </p>
+      } @else {
+        <ul class="list-unstyled mb-2">
+          @for (tag of m.tags; track tag.id) {
+            <li class="d-flex align-items-center gap-2 mb-1">
+              <span class="badge text-bg-secondary">{{ tag.name }}</span>
+              @if (tag.sharedWith.length) {
+                <span class="small text-body-secondary"
+                  ><i class="bi bi-people me-1" aria-hidden="true"></i>Shared with
+                  {{ sharedWith(tag) }}</span
+                >
+              } @else {
+                <span class="small text-body-secondary">Not shared</span>
+              }
+              @if (m.canEdit) {
+                <button
+                  type="button"
+                  class="btn btn-link btn-sm p-0 ms-auto text-body-secondary"
+                  (click)="removeTag(m, tag)"
+                  [disabled]="tagSaving()"
+                  [attr.aria-label]="'Remove tag ' + tag.name"
+                >
+                  <i class="bi bi-x-lg"></i>
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      }
+      @if (m.canEdit) {
+        <form class="d-flex gap-2 mb-1" (submit)="$event.preventDefault(); addTag(m)">
+          <label for="addTag" class="visually-hidden">Add a tag</label>
+          <input
+            id="addTag"
+            type="text"
+            class="form-control form-control-sm"
+            placeholder="Add a tag"
+            list="tagSuggestions"
+            autocomplete="off"
+            [maxLength]="tagNameMax"
+            [value]="newTag()"
+            (input)="newTag.set($any($event.target).value)"
+          />
+          <datalist id="tagSuggestions">
+            @for (tag of availableTags(); track tag.id) {
+              <option [value]="tag.name"></option>
+            }
+          </datalist>
+          <button
+            type="submit"
+            class="btn btn-outline-primary btn-sm"
+            [disabled]="tagSaving() || !newTag().trim()"
+          >
+            @if (tagSaving()) {
+              <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            } @else {
+              Add
+            }
+          </button>
+        </form>
+        <p class="form-text mt-0">
+          Members of a group can see everything carrying a tag that is shared with that group.
+        </p>
+      }
+
+      <h3 class="h6 text-body-secondary text-uppercase small mt-4">Details</h3>
+      <dl class="small mb-0">
+        @if (camera(); as c) {
+          <dt>Camera</dt>
+          <dd>
+            {{ c.body }}
+            @if (c.lens) {
+              <br /><span class="text-body-secondary">{{ c.lens }}</span>
+            }
+            @if (c.settings) {
+              <br /><span class="text-body-secondary">{{ c.settings }}</span>
+            }
+          </dd>
+        }
+        <dt>File</dt>
+        <dd class="text-break">
+          {{ m.originalFilename }}<br />
+          <span class="text-body-secondary">
+            {{ formatBytes(m.sizeBytes) }}
+            @if (m.width && m.height) {
+              · {{ m.width }} × {{ m.height }}
+            }
+          </span>
+        </dd>
+        @if (m.latitude !== null && m.longitude !== null) {
+          <dt>Location</dt>
+          <dd>
+            <a
+              [href]="
+                'https://www.openstreetmap.org/?mlat=' +
+                m.latitude +
+                '&mlon=' +
+                m.longitude +
+                '#map=15/' +
+                m.latitude +
+                '/' +
+                m.longitude
+              "
+              target="_blank"
+              rel="noopener noreferrer"
+              >{{ m.latitude.toFixed(5) }}, {{ m.longitude.toFixed(5) }}</a
+            >
+          </dd>
+        }
+        <dt>Owner</dt>
+        <dd>{{ m.mine ? 'You' : m.owner.displayName }}</dd>
+      </dl>
+
+      @if (m.originalUrl) {
+        <a class="btn btn-outline-secondary btn-sm mt-3" [href]="m.originalUrl">
+          <i class="bi bi-download me-1"></i>Download original
+        </a>
+      }
+    }
+  </aside>
+</div>

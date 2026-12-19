@@ -1,0 +1,133 @@
+<div class="d-flex align-items-center gap-3 mb-1">
+  <h2 class="h3 mb-0 me-auto">Upload</h2>
+  <a class="btn btn-outline-secondary btn-sm" routerLink="/"
+    ><i class="bi bi-images me-1"></i>Library</a
+  >
+</div>
+<p class="text-muted small mb-4">
+  Photos you upload are private until you give them a tag that an admin has shared with a group.
+  Files already in the library are recognised and skipped.
+</p>
+
+<div
+  class="drop-zone p-4 p-md-5 text-center mb-4"
+  [class.dragging]="dragging()"
+  (dragover)="dragOver($event)"
+  (dragleave)="dragging.set(false)"
+  (drop)="dropped($event)"
+>
+  <i class="bi bi-cloud-arrow-up display-5 text-body-secondary" aria-hidden="true"></i>
+  <p class="mt-2 mb-3">Drop photos here, or</p>
+  <label class="btn btn-primary" for="uploadFiles">Choose files</label>
+  <input
+    #fileInput
+    id="uploadFiles"
+    type="file"
+    class="visually-hidden"
+    multiple
+    [accept]="accept"
+    (change)="picked(fileInput)"
+  />
+  <p class="text-muted small mt-3 mb-0">
+    JPEG, PNG, GIF, WebP, HEIC, TIFF. Videos are coming soon.
+  </p>
+</div>
+
+@if (items().length) {
+  <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+    <span class="small" aria-live="polite">
+      @if (queue.counts().pending) {
+        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+        {{ queue.counts().pending }} to go ·
+      }
+      {{ queue.counts().done }} uploaded
+      @if (queue.counts().duplicate) {
+        · {{ queue.counts().duplicate }} already in the library
+      }
+      @if (queue.counts().failed) {
+        · <span class="text-danger">{{ queue.counts().failed }} failed</span>
+      }
+    </span>
+    @if (hasFinished()) {
+      <button type="button" class="btn btn-link btn-sm ms-auto" (click)="queue.clearFinished()">
+        Clear finished
+      </button>
+    }
+  </div>
+
+  <ul class="list-group">
+    @for (item of items(); track item.id) {
+      <li class="list-group-item">
+        <div class="d-flex align-items-center gap-2">
+          @switch (item.state) {
+            @case ('done') {
+              <i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i>
+            }
+            @case ('duplicate') {
+              <i class="bi bi-files text-body-secondary" aria-hidden="true"></i>
+            }
+            @case ('failed') {
+              <i class="bi bi-exclamation-triangle-fill text-danger" aria-hidden="true"></i>
+            }
+            @case ('cancelled') {
+              <i class="bi bi-x-circle text-body-secondary" aria-hidden="true"></i>
+            }
+            @default {
+              <i class="bi bi-image text-body-secondary" aria-hidden="true"></i>
+            }
+          }
+          <span class="text-truncate flex-grow-1" [title]="item.file.name">{{
+            item.file.name
+          }}</span>
+          <span class="small text-body-secondary text-nowrap d-none d-sm-inline">{{
+            formatBytes(item.file.size)
+          }}</span>
+          <span class="small text-nowrap">
+            {{ label(item) }}
+            @if (item.state === 'hashing' || item.state === 'uploading') {
+              {{ percent(item) }}%
+            }
+          </span>
+          @if (item.state === 'queued' || item.state === 'hashing' || item.state === 'uploading') {
+            <button
+              type="button"
+              class="btn btn-link btn-sm p-0 text-body-secondary"
+              (click)="queue.cancel(item.id)"
+              [attr.aria-label]="'Cancel ' + item.file.name"
+            >
+              <i class="bi bi-x-lg"></i>
+            </button>
+          } @else if (item.state === 'failed' || item.state === 'cancelled') {
+            <button
+              type="button"
+              class="btn btn-link btn-sm p-0"
+              (click)="queue.retry(item.id)"
+              [attr.aria-label]="'Retry ' + item.file.name"
+            >
+              <i class="bi bi-arrow-clockwise"></i>
+            </button>
+          }
+        </div>
+        @if (inProgress(item)) {
+          <div
+            class="progress upload-progress mt-2"
+            role="progressbar"
+            [attr.aria-label]="label(item) + ' ' + item.file.name"
+            [attr.aria-valuenow]="percent(item)"
+            aria-valuemin="0"
+            aria-valuemax="100"
+          >
+            <div
+              class="progress-bar"
+              [class.bg-secondary]="item.state === 'hashing'"
+              [style.width.%]="percent(item)"
+            ></div>
+          </div>
+        }
+        @if (item.message && item.state !== 'duplicate') {
+          <div class="small text-danger mt-1">{{ item.message }}</div>
+        }
+      </li>
+    }
+  </ul>
+}

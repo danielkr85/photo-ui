@@ -4,6 +4,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { firstValueFrom, Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AdminGroupService } from './group.service';
+import { MediaService } from './media.service';
+import { AdminTagService, TagService } from './tag.service';
+import { UploadService } from './upload.service';
 import { AdminUserService, UserService } from './user.service';
 
 const API = environment.apiUrl;
@@ -81,5 +84,104 @@ describe('API services', () => {
       userIds: [1, 2],
     });
     await expectCall(s.deleteGroup(3), 'DELETE', `${API}/admin/groups/3`);
+  });
+
+  it('media library', async () => {
+    const media = TestBed.inject(MediaService);
+    await expectCall(media.getPage({}, null), 'GET', `${API}/media?size=60`);
+    await expectCall(
+      media.getPage(
+        {
+          q: '  beach ',
+          from: '2021-01-01',
+          to: '2021-12-31',
+          tags: [3, 4],
+          tagMode: 'all',
+          owner: 'me',
+          untagged: true,
+        },
+        'CURSOR',
+        30,
+      ),
+      'GET',
+      `${API}/media?size=30&cursor=CURSOR&q=beach&from=2021-01-01&to=2021-12-31&tags=3,4&tagMode=all&owner=me&untagged=true`,
+    );
+    await expectCall(media.getMedia('abc'), 'GET', `${API}/media/abc`);
+    await expectCall(
+      media.updateMedia('abc', { title: 'Sunset', description: null }),
+      'PATCH',
+      `${API}/media/abc`,
+      { title: 'Sunset', description: null },
+    );
+    await expectCall(media.setTags('abc', { tagIds: [1, 2] }), 'PUT', `${API}/media/abc/tags`, {
+      tagIds: [1, 2],
+    });
+    await expectCall(
+      media.bulkTags({ mediaIds: ['a', 'b'], add: [1], remove: [] }),
+      'POST',
+      `${API}/media/bulk/tags`,
+      { mediaIds: ['a', 'b'], add: [1], remove: [] },
+    );
+  });
+
+  it('tags and admin tags', async () => {
+    const tags = TestBed.inject(TagService);
+    await expectCall(tags.getTags(), 'GET', `${API}/tags`);
+    await expectCall(tags.createTag({ name: 'Beach' }), 'POST', `${API}/tags`, { name: 'Beach' });
+
+    const admin = TestBed.inject(AdminTagService);
+    await expectCall(admin.renameTag(4, { name: 'Sea' }), 'PUT', `${API}/admin/tags/4`, {
+      name: 'Sea',
+    });
+    await expectCall(admin.setGrants(4, { groupIds: [3] }), 'PUT', `${API}/admin/tags/4/grants`, {
+      groupIds: [3],
+    });
+    await expectCall(admin.deleteTag(4), 'DELETE', `${API}/admin/tags/4`);
+  });
+
+  it('uploads', async () => {
+    const uploads = TestBed.inject(UploadService);
+    const start = {
+      filename: 'a.jpg',
+      size: 10,
+      mimeType: 'image/jpeg',
+      sha256: 'ab'.repeat(32),
+      lastModified: null,
+    };
+    await expectCall(uploads.startUpload(start), 'POST', `${API}/uploads`, start);
+    await expectCall(
+      uploads.completeUpload('m1', { parts: [{ partNumber: 1, etag: '"e1"' }] }),
+      'POST',
+      `${API}/uploads/m1/complete`,
+      { parts: [{ partNumber: 1, etag: '"e1"' }] },
+    );
+    await expectCall(uploads.abortUpload('m1'), 'DELETE', `${API}/uploads/m1`);
+  });
+
+  it('PUTs upload parts to the presigned URL and returns the ETag', async () => {
+    const uploads = TestBed.inject(UploadService);
+    const url = 'https://bucket.example/originals/m1.jpg?partNumber=1&uploadId=u&X-Amz-Signature=s';
+    const chunk = new Blob(['hello']);
+    const events: unknown[] = [];
+    const done = new Promise<void>((resolve, reject) =>
+      uploads.putPart(url, chunk).subscribe({
+        next: (e) => events.push(e),
+        complete: resolve,
+        error: reject,
+      }),
+    );
+    const req = http.expectOne(url);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toBe(chunk);
+    req.flush('', { headers: { ETag: '"etag-1"' } });
+    await done;
+    expect(events).toEqual([{ kind: 'done', etag: '"etag-1"' }]);
+  });
+
+  it('fails a part whose response has no ETag (bucket CORS must expose it)', async () => {
+    const uploads = TestBed.inject(UploadService);
+    const result = firstValueFrom(uploads.putPart('https://bucket.example/p', new Blob(['x'])));
+    http.expectOne('https://bucket.example/p').flush('');
+    await expect(result).rejects.toThrow('ETag');
   });
 });

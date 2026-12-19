@@ -1,0 +1,125 @@
+<h2 class="h3 mb-1">Tags and sharing</h2>
+<p class="text-muted small mb-4">
+  Share a tag with groups and their members can see every photo carrying it. Photos without a shared
+  tag stay private to their owner. Users create tags while tagging their own photos.
+</p>
+
+@if (error()) {
+  <div class="alert alert-danger" role="alert">{{ error() }}</div>
+}
+
+@if (loading()) {
+  <div class="text-center my-4">
+    <div class="spinner-border text-secondary" role="status">
+      <span class="visually-hidden">Loading…</span>
+    </div>
+  </div>
+} @else if (tags().length === 0 && !error()) {
+  <div class="card bg-body-tertiary border-0">
+    <div class="card-body p-4 text-center">
+      <p class="mb-1">No tags yet.</p>
+      <p class="text-muted small mb-0">They appear here once someone tags a photo.</p>
+    </div>
+  </div>
+} @else {
+  <ul class="list-group">
+    @for (tag of tags(); track tag.id) {
+      <li class="list-group-item">
+        @if (editing()?.id === tag.id) {
+          <form [formGroup]="form" (ngSubmit)="save(tag)" novalidate class="py-2">
+            @if (formError()) {
+              <div class="alert alert-danger py-2" role="alert">{{ formError() }}</div>
+            }
+            <div class="mb-3 page-narrow">
+              <label [for]="'tagName' + tag.id" class="form-label">Name</label>
+              <input
+                type="text"
+                class="form-control"
+                [id]="'tagName' + tag.id"
+                formControlName="name"
+                autocomplete="off"
+                [class.is-invalid]="form.controls.name.invalid && form.controls.name.touched"
+              />
+              <div class="invalid-feedback">
+                {{
+                  serverError(form.controls.name) ??
+                    'Enter a name of up to ' + nameMax + ' characters.'
+                }}
+              </div>
+            </div>
+            <fieldset class="mb-3">
+              <legend class="form-label fs-6">Shared with</legend>
+              @if (groups().length === 0) {
+                <p class="text-muted small mb-0">No groups yet: create one under Manage groups.</p>
+              }
+              @for (group of groups(); track group.id) {
+                <div class="form-check">
+                  <input
+                    class="form-check-input"
+                    type="checkbox"
+                    [id]="'grant' + tag.id + '-' + group.id"
+                    [checked]="selected().has(group.id)"
+                    (change)="toggleGroup(group.id, $any($event.target).checked)"
+                  />
+                  <label class="form-check-label" [for]="'grant' + tag.id + '-' + group.id">
+                    {{ group.name }}
+                    <span class="text-muted small">
+                      ({{ group.members.length }}
+                      {{ group.members.length === 1 ? 'member' : 'members' }})</span
+                    >
+                  </label>
+                </div>
+              }
+            </fieldset>
+            <div class="d-flex gap-2">
+              <button type="submit" class="btn btn-primary btn-sm" [disabled]="saving()">
+                @if (saving()) {
+                  <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                }
+                Save
+              </button>
+              <button
+                type="button"
+                class="btn btn-outline-secondary btn-sm"
+                (click)="cancel()"
+                [disabled]="saving()"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        } @else {
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="badge text-bg-secondary">{{ tag.name }}</span>
+            @if (tag.sharedWith.length) {
+              <span class="small"
+                ><i class="bi bi-people me-1" aria-hidden="true"></i>Shared with
+                {{ groupNames(tag) }}</span
+              >
+            } @else {
+              <span class="small text-body-secondary">Not shared</span>
+            }
+            <span class="ms-auto d-flex gap-1">
+              <button
+                type="button"
+                class="btn btn-outline-secondary btn-sm"
+                (click)="edit(tag)"
+                [disabled]="editing() !== null"
+              >
+                <i class="bi bi-share me-1" aria-hidden="true"></i>Sharing
+              </button>
+              <button
+                type="button"
+                class="btn btn-outline-danger btn-sm"
+                (click)="remove(tag)"
+                [attr.aria-label]="'Delete tag ' + tag.name"
+              >
+                <i class="bi bi-trash"></i>
+              </button>
+            </span>
+          </div>
+        }
+      </li>
+    }
+  </ul>
+}
