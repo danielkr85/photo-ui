@@ -1,5 +1,6 @@
 /* Global styles. Bootstrap itself is loaded via angular.json "styles". */
 @import 'bootstrap-icons/font/bootstrap-icons.css';
+@import '@fontsource-variable/nunito/wght.css';
 
 /* Forms and single-column pages: narrower than the container but aligned to its left edge, like every other
    page title. */
@@ -16,14 +17,86 @@
   color: var(--bs-danger-text-emphasis) !important;
 }
 
-/* Light mode: Bootstrap's defaults barely differ from white (the navbar is #f8f9fa, borders #dee2e6), so the
-   banner, card edges and table rules nearly vanish. One step darker gives about the separation dark
-   mode has. Only the light theme is touched (the attribute is always set; see index.html). */
-[data-bs-theme='light'] {
-  --bs-tertiary-bg: #eceff2;
-  --bs-tertiary-bg-rgb: 236, 239, 242;
-  --bs-secondary-bg: #e1e5e9;
-  --bs-secondary-bg-rgb: 225, 229, 233;
-  --bs-border-color: #ced4da;
-  --bs-border-color-translucent: rgba(0, 0, 0, 0.22);
+/* Shapes and type: rounder and friendlier than stock Bootstrap. Colours are in themes.css. */
+:root {
+  --bs-body-font-family: 'Nunito Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --bs-border-radius: 0.75rem;
+  --bs-border-radius-sm: 0.5rem;
+  --bs-border-radius-lg: 1rem;
+  --bs-border-radius-xl: 1.25rem;
+}
+
+body {
+  background-image: radial-gradient(60rem 28rem at 100% 0, var(--app-glow), transparent 70%);
+  background-repeat: no-repeat;
+}
+
+h1,
+h2,
+h3,
+.h3,
+.h4 {
+  font-weight: 800;
+}
+
+.btn {
+  --bs-btn-border-radius: 999px;
+  --bs-btn-font-weight: 700;
+}
+
+.badge {
+  --bs-badge-border-radius: 999px;
+}
+
+.card {
+  box-shadow: 0 0.25rem 1rem rgba(var(--app-shadow-rgb), 0.08);
+}
+
+.app-navbar {
+  --bs-navbar-color: var(--bs-body-color);
+  --bs-navbar-hover-color: var(--bs-link-hover-color);
+  --bs-navbar-active-color: var(--bs-body-color);
+  --bs-navbar-brand-color: var(--bs-body-color);
+  --bs-navbar-brand-hover-color: var(--bs-link-hover-color);
+  background: linear-gradient(90deg, var(--app-nav-start), var(--app-nav-end));
+  box-shadow: 0 0.125rem 0.75rem rgba(var(--app-shadow-rgb), 0.12);
+}
+
+.app-navbar .navbar-brand {
+  font-weight: 800;
+}
+
+.app-navbar .navbar-brand i {
+  color: var(--bs-link-color);
+}
+
+.app-navbar .nav-link {
+  padding-inline: 0.9rem;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+.app-navbar .nav-link.active {
+  background: var(--app-surface);
+}
+
+/* An icon in a tinted circle: login and empty states. */
+.icon-bubble {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 5rem;
+  height: 5rem;
+  border-radius: 50%;
+  background: var(--bs-primary-bg-subtle);
+  color: var(--bs-link-color);
+  font-size: 2.25rem;
+}
+
+/* Colour swatch in the theme menu. */
+.swatch {
+  width: 1rem;
+  height: 1rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 50%;
 }

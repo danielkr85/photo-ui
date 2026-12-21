@@ -25,11 +25,13 @@ import { Tag, TAG_NAME_MAX_LENGTH } from '../../models/tag.model';
 import { MediaService } from '../../services/media.service';
 import { TagService } from '../../services/tag.service';
 import { applyServerErrors, serverError } from '../../shared/form-errors';
+import { tagColorClass } from '../../shared/tag-color';
 import {
   formatBytes,
   formatDateTime,
   fromDateTimeLocal,
   toDateTimeLocal,
+  formatDuration,
 } from '../../shared/format';
 
 type Load =
@@ -46,6 +48,7 @@ type Load =
   styleUrl: './media-viewer.component.css',
 })
 export class MediaViewerComponent implements OnInit {
+  protected readonly tagColorClass = tagColorClass;
   private readonly mediaService = inject(MediaService);
   private readonly tagService = inject(TagService);
   private readonly destroyRef = inject(DestroyRef);
@@ -65,6 +68,7 @@ export class MediaViewerComponent implements OnInit {
 
   readonly serverError = serverError;
   readonly formatBytes = formatBytes;
+  readonly formatDuration = formatDuration;
   readonly formatDateTime = formatDateTime;
   readonly titleMax = MEDIA_TITLE_MAX_LENGTH;
   readonly tagNameMax = TAG_NAME_MAX_LENGTH;
@@ -156,7 +160,8 @@ export class MediaViewerComponent implements OnInit {
   @HostListener('document:keydown', ['$event'])
   onKey(event: KeyboardEvent): void {
     const target = event.target as HTMLElement | null;
-    if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) {
+    // Arrow keys on a focused video seek; they must not switch items.
+    if (target && ['INPUT', 'TEXTAREA', 'SELECT', 'VIDEO'].includes(target.tagName)) {
       return;
     }
     if (event.key === 'Escape') {

@@ -138,6 +138,43 @@ describe('UploadQueueService', () => {
     }
   });
 
+  it('accepts videos and uploads browser-scan files through the scan, without hashing again', async () => {
+    queue.add([file('clip.MOV', 'hello world', 'video/quicktime')]);
+    (await vi.waitFor(() => http.expectOne(`${API}/uploads`))).flush(
+      { status: 400, message: 'stop here' },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await vi.waitFor(() => expect(queue.items()[0].state).toBe('failed'));
+    expect(queue.items()[0].message).toBe('stop here');
+
+    const added = queue.addScanImports([
+      { file: file('lake.jpg'), scanImport: { scanId: 7, itemId: 91, sha256: HELLO_SHA } },
+    ]);
+    expect(added).toBe(1);
+    // Queued twice: added once.
+    expect(
+      queue.addScanImports([
+        { file: file('lake.jpg'), scanImport: { scanId: 7, itemId: 91, sha256: HELLO_SHA } },
+      ]),
+    ).toBe(0);
+
+    const start = await vi.waitFor(() => http.expectOne(`${API}/admin/scans/7/items/91/upload`));
+    expect(start.request.method).toBe('POST');
+    start.flush({
+      mediaId: 'm9',
+      partSize: 100,
+      parts: [{ partNumber: 1, url: 'https://bucket.example/s' }],
+      expiresAt: 'x',
+    });
+    (await vi.waitFor(() => http.expectOne('https://bucket.example/s'))).flush('', {
+      headers: { ETag: '"e"' },
+    });
+    const complete = await vi.waitFor(() => http.expectOne(`${API}/uploads/m9/complete`));
+    expect(complete.request.body).toEqual({ parts: [{ partNumber: 1, etag: '"e"' }] });
+    complete.flush(mediaDetail('m9', { status: 'PROCESSING' }));
+    await vi.waitFor(() => expect(queue.items()[1].state).toBe('done'));
+  });
+
   it('forgets everything on sign-out', async () => {
     queue.add([file('notes.txt', 'x', 'text/plain')]);
     expect(queue.items().length).toBe(1);

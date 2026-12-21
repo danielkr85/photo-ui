@@ -1,3 +1,12 @@
+/* Full-page backdrop in the palette's colours. */
+:host::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(135deg, var(--app-nav-start), var(--app-nav-end));
+}
+
 .login-card {
   max-width: 400px;
   margin-top: 10vh;

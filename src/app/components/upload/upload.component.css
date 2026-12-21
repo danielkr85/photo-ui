@@ -1,5 +1,6 @@
 .drop-zone {
-  border: 2px dashed var(--bs-border-color);
+  border: 2px dashed var(--bs-primary-border-subtle);
+  background-color: var(--bs-tertiary-bg);
   border-radius: var(--bs-border-radius-lg);
   transition:
     border-color 0.15s ease,
@@ -13,4 +14,10 @@
 
 .upload-progress {
   height: 0.4rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drop-zone {
+    transition: none;
+  }
 }

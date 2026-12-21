@@ -90,7 +90,7 @@
           </form>
         } @else {
           <div class="d-flex flex-wrap align-items-center gap-2">
-            <span class="badge text-bg-secondary">{{ tag.name }}</span>
+            <span class="badge" [class]="tagColorClass(tag.id)">{{ tag.name }}</span>
             @if (tag.sharedWith.length) {
               <span class="small"
                 ><i class="bi bi-people me-1" aria-hidden="true"></i>Shared with

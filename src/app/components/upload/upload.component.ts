@@ -28,7 +28,7 @@ const LABELS: Record<UploadState, string> = {
 export class UploadComponent {
   protected readonly queue = inject(UploadQueueService);
 
-  readonly accept = [...ACCEPTED_EXTENSIONS, 'image/*'].join(',');
+  readonly accept = [...ACCEPTED_EXTENSIONS, 'image/*', 'video/*'].join(',');
   readonly formatBytes = formatBytes;
   readonly dragging = signal(false);
   readonly items = computed(() => [...this.queue.items()].reverse());

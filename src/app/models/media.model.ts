@@ -1,8 +1,14 @@
 import { Tag } from './tag.model';
 
 export type MediaType = 'PHOTO' | 'VIDEO';
-/** UPLOADING: bytes not all sent; PROCESSING: thumbnails being made; FAILED: see `processingError`. */
-export type MediaStatus = 'UPLOADING' | 'PROCESSING' | 'READY' | 'FAILED';
+/**
+ * UPLOADING: bytes not all sent; IMPORTING: a scan import is copying the file in; PROCESSING: thumbnails being
+ * made; FAILED: see `processingError`.
+ */
+export type MediaStatus = 'UPLOADING' | 'IMPORTING' | 'PROCESSING' | 'READY' | 'FAILED';
+
+/** Statuses that change on their own (the library polls items in these). */
+export const PENDING_STATUSES: readonly MediaStatus[] = ['UPLOADING', 'IMPORTING', 'PROCESSING'];
 export type TakenAtSource = 'EXIF' | 'FILE_MTIME' | 'UPLOAD' | 'MANUAL';
 
 /**
@@ -56,6 +62,9 @@ export interface MediaDetail {
   focalLength: number | null;
   latitude: number | null;
   longitude: number | null;
+  /** Videos: ffprobe codec names, e.g. "h264", "hevc", "aac". */
+  videoCodec: string | null;
+  audioCodec: string | null;
   title: string | null;
   description: string | null;
   processingError: string | null;
@@ -64,6 +73,8 @@ export interface MediaDetail {
   thumbUrl: string | null;
   previewUrl: string | null;
   originalUrl: string | null;
+  /** READY videos: what `<video>` plays (the original, or an H.264 copy when browsers can't play it). */
+  playbackUrl: string | null;
   urlsExpireAt: string | null;
   createdAt: string;
 }

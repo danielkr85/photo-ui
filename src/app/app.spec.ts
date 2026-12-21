@@ -37,4 +37,24 @@ describe('App', () => {
     expect(nav?.textContent).toContain('Me');
     expect(nav?.textContent).toContain('Sign out');
   });
+
+  it('switches the colour palette from the theme menu', async () => {
+    const login = firstValueFrom(
+      TestBed.inject(AuthService).login({ email: 'me@example.com', password: 'x' }),
+    );
+    TestBed.inject(HttpTestingController)
+      .expectOne(`${environment.apiUrl}/auth/login`)
+      .flush(tokens('a'));
+    await login;
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+
+    const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll('button');
+    Array.from(buttons)
+      .find((b) => b.textContent?.trim() === 'Ocean')!
+      .click();
+
+    expect(document.documentElement.getAttribute('data-palette')).toBe('ocean');
+    localStorage.clear();
+  });
 });

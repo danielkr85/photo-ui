@@ -5,8 +5,8 @@
   >
 </div>
 <p class="text-muted small mb-4">
-  Photos you upload are private until you give them a tag that an admin has shared with a group.
-  Files already in the library are recognised and skipped.
+  Photos and videos you upload are private until you give them a tag that an admin has shared with a
+  group. Files already in the library are recognised and skipped.
 </p>
 
 <div
@@ -16,8 +16,8 @@
   (dragleave)="dragging.set(false)"
   (drop)="dropped($event)"
 >
-  <i class="bi bi-cloud-arrow-up display-5 text-body-secondary" aria-hidden="true"></i>
-  <p class="mt-2 mb-3">Drop photos here, or</p>
+  <span class="icon-bubble" aria-hidden="true"><i class="bi bi-cloud-arrow-up"></i></span>
+  <p class="mt-2 mb-3">Drop photos and videos here, or</p>
   <label class="btn btn-primary" for="uploadFiles">Choose files</label>
   <input
     #fileInput
@@ -29,7 +29,7 @@
     (change)="picked(fileInput)"
   />
   <p class="text-muted small mt-3 mb-0">
-    JPEG, PNG, GIF, WebP, HEIC, TIFF. Videos are coming soon.
+    Photos: JPEG, PNG, GIF, WebP, HEIC, TIFF. Videos: MP4, MOV, M4V, 3GP, AVI, MKV, WebM.
   </p>
 </div>
 

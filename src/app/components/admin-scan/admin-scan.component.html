@@ -1,0 +1,382 @@
+<nav aria-label="breadcrumb" class="mb-2">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item"><a routerLink="/admin/scans">Scans</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Scan {{ id }}</li>
+  </ol>
+</nav>
+
+@if (error()) {
+  <div class="alert alert-danger" role="alert">{{ error() }}</div>
+}
+
+@if (loading()) {
+  <div class="text-center my-4">
+    <div class="spinner-border text-secondary" role="status">
+      <span class="visually-hidden">Loading…</span>
+    </div>
+  </div>
+} @else if (scan(); as s) {
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+    <h2 class="h4 mb-0 text-break me-auto">{{ s.root }}</h2>
+    <span
+      class="badge"
+      [class.text-bg-primary]="s.status === 'RUNNING'"
+      [class.text-bg-success]="s.status === 'COMPLETED'"
+      [class.text-bg-danger]="s.status === 'FAILED'"
+      [class.text-bg-secondary]="s.status === 'CANCELLED'"
+      >{{ s.status | titlecase }}</span
+    >
+  </div>
+  <p class="text-muted small mb-3">
+    @switch (s.source) {
+      @case ('LOCAL') {
+        Server folder
+      }
+      @case ('BROWSER') {
+        Folder on a computer
+      }
+      @case ('S3') {
+        S3
+      }
+    }
+    · started {{ formatDateTime(s.startedAt) }}
+    @if (s.finishedAt) {
+      · finished {{ formatDateTime(s.finishedAt) }}
+    }
+    · imports belong to {{ s.targetOwner.displayName }}
+  </p>
+
+  @if (message(); as msg) {
+    <div class="alert alert-dismissible py-2" [class]="'alert-' + msg.kind" role="status">
+      {{ msg.text }}
+      <button
+        type="button"
+        class="btn-close"
+        aria-label="Dismiss"
+        (click)="message.set(null)"
+      ></button>
+    </div>
+  }
+  @if (s.error) {
+    <div class="alert alert-danger py-2" role="alert">{{ s.error }}</div>
+  }
+
+  @if (running()) {
+    <div class="card mb-3">
+      <div class="card-body">
+        @if (hashing(); as h) {
+          @if (h.state === 'hashing') {
+            <p class="mb-2">
+              Reading files in this browser: {{ h.done }} of {{ h.total }}. Keep this tab open.
+            </p>
+          } @else if (h.state === 'failed') {
+            <p class="mb-2 text-danger">{{ h.error }}</p>
+          }
+        } @else if (s.source === 'BROWSER') {
+          <p class="mb-2">
+            This scan was started in another tab or before a reload and isn't receiving files any
+            more. Cancel it and start again.
+          </p>
+        } @else if (s.filesFound) {
+          <p class="mb-2">Checked {{ s.filesProcessed }} of {{ s.filesFound }} files.</p>
+        } @else {
+          <p class="mb-2">Looking for files…</p>
+        }
+        <div
+          class="progress mb-3"
+          role="progressbar"
+          aria-label="Scan progress"
+          [attr.aria-valuenow]="percent()"
+          aria-valuemin="0"
+          aria-valuemax="100"
+        >
+          <div
+            class="progress-bar progress-bar-striped progress-bar-animated"
+            [style.width.%]="percent()"
+          ></div>
+        </div>
+        <button
+          type="button"
+          class="btn btn-outline-danger btn-sm"
+          (click)="cancel()"
+          [disabled]="busy()"
+        >
+          Cancel scan
+        </button>
+      </div>
+    </div>
+  }
+
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-md">
+      <div class="card h-100">
+        <div class="card-body py-2">
+          <div class="small text-muted">New</div>
+          <div class="fs-5">{{ s.classifications.NEW }}</div>
+          <div class="small text-muted">{{ formatBytes(s.newBytes) }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md">
+      <div class="card h-100">
+        <div class="card-body py-2">
+          <div class="small text-muted">In library</div>
+          <div class="fs-5">{{ s.classifications.IN_LIBRARY }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md">
+      <div class="card h-100">
+        <div class="card-body py-2">
+          <div class="small text-muted">Duplicates in scan</div>
+          <div class="fs-5">{{ s.classifications.DUPLICATE_IN_SCAN }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md">
+      <div class="card h-100">
+        <div class="card-body py-2">
+          <div class="small text-muted">Imported</div>
+          <div class="fs-5">{{ s.imports.imported }}</div>
+          @if (s.imports.queued || s.imports.failed) {
+            <div class="small text-muted">
+              @if (s.imports.queued) {
+                {{ s.imports.queued }} in progress
+              }
+              @if (s.imports.failed) {
+                <span class="text-danger">{{ s.imports.failed }} failed</span>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+
+  @if (!running() && s.classifications.NEW > 0) {
+    <div class="card mb-3">
+      <div class="card-body py-2 d-flex flex-wrap align-items-center gap-2">
+        @if (s.source === 'BROWSER') {
+          @if (haveFiles()) {
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              (click)="uploadSelected(true)"
+              [disabled]="busy()"
+            >
+              <i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i>Upload all new
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline-primary btn-sm"
+              (click)="uploadSelected(false)"
+              [disabled]="busy() || selected().size === 0"
+            >
+              Upload selected ({{ selected().size }})
+            </button>
+            <a class="small ms-auto" routerLink="/upload">Upload progress</a>
+          } @else {
+            <span class="small me-2">To upload the new files, choose the same folder again:</span>
+            <label class="btn btn-outline-secondary btn-sm mb-0" for="repickFolder">
+              <i class="bi bi-folder2-open me-1" aria-hidden="true"></i>Choose folder…
+            </label>
+            <input
+              #repickInput
+              id="repickFolder"
+              type="file"
+              class="visually-hidden"
+              webkitdirectory
+              multiple
+              (change)="repick(repickInput)"
+            />
+          }
+        } @else {
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            (click)="importSelected(true)"
+            [disabled]="busy()"
+          >
+            <i class="bi bi-box-arrow-in-down me-1" aria-hidden="true"></i>Import all new
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline-primary btn-sm"
+            (click)="importSelected(false)"
+            [disabled]="busy() || selected().size === 0"
+          >
+            Import selected ({{ selected().size }})
+          </button>
+        }
+      </div>
+    </div>
+  }
+
+  <ul class="nav nav-tabs mb-0 flex-nowrap overflow-auto" role="tablist">
+    <li class="nav-item">
+      <button
+        type="button"
+        class="nav-link text-nowrap"
+        [class.active]="tab() === null"
+        (click)="showTab(null)"
+      >
+        All <span class="text-muted small">{{ s.filesProcessed }}</span>
+      </button>
+    </li>
+    @for (c of classifications; track c) {
+      <li class="nav-item">
+        <button
+          type="button"
+          class="nav-link text-nowrap"
+          [class.active]="tab() === c"
+          (click)="showTab(c)"
+        >
+          {{ labels[c] }} <span class="text-muted small">{{ s.classifications[c] }}</span>
+        </button>
+      </li>
+    }
+  </ul>
+
+  <div class="card border-top-0 rounded-top-0">
+    <div class="card-body py-2 d-flex flex-wrap align-items-center gap-2 border-bottom">
+      <span class="small text-muted me-auto">
+        @if (tab() === 'IN_LIBRARY' || tab() === 'DUPLICATE_IN_SCAN') {
+          These files are already in the library or elsewhere in this scan: candidates to delete at
+          the source.
+        } @else {
+          {{ totalItems() }} {{ totalItems() === 1 ? 'file' : 'files' }}
+        }
+      </span>
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="downloadCsv()">
+        <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>Download CSV
+      </button>
+    </div>
+    @if (itemsLoading() && items().length === 0) {
+      <div class="text-center my-3">
+        <div class="spinner-border spinner-border-sm text-secondary" role="status">
+          <span class="visually-hidden">Loading files…</span>
+        </div>
+      </div>
+    } @else if (items().length === 0) {
+      <p class="text-muted small text-center my-3">No files here.</p>
+    } @else {
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 small">
+          <thead>
+            <tr>
+              <th scope="col" class="ps-3">
+                @if (importable().length && !running()) {
+                  <input
+                    class="form-check-input"
+                    type="checkbox"
+                    aria-label="Select all new files on this page"
+                    [checked]="selected().size > 0 && selected().size === importable().length"
+                    (change)="toggleAll($any($event.target).checked)"
+                  />
+                }
+              </th>
+              <th scope="col">File</th>
+              <th scope="col" class="text-end">Size</th>
+              <th scope="col">Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of items(); track item.id) {
+              <tr>
+                <td class="ps-3">
+                  @if (
+                    !running() &&
+                    item.classification === 'NEW' &&
+                    (item.importStatus === 'NONE' || item.importStatus === 'FAILED')
+                  ) {
+                    <input
+                      class="form-check-input"
+                      type="checkbox"
+                      [attr.aria-label]="'Select ' + item.path"
+                      [checked]="selected().has(item.id)"
+                      (change)="toggle(item, $any($event.target).checked)"
+                    />
+                  }
+                </td>
+                <td class="text-break">
+                  {{ item.path }}
+                  @if (item.lastModified) {
+                    <div class="text-muted">{{ formatDateTime(item.lastModified) }}</div>
+                  }
+                </td>
+                <td class="text-end text-nowrap">{{ formatBytes(item.sizeBytes) }}</td>
+                <td>
+                  <span
+                    class="badge"
+                    [class.text-bg-primary]="item.classification === 'NEW'"
+                    [class.text-bg-success]="item.classification === 'IN_LIBRARY'"
+                    [class.text-bg-warning]="item.classification === 'DUPLICATE_IN_SCAN'"
+                    [class.text-bg-secondary]="item.classification === 'UNSUPPORTED'"
+                    [class.text-bg-danger]="item.classification === 'ERROR'"
+                    >{{
+                      labels[item.classification] === 'Errors'
+                        ? 'Error'
+                        : labels[item.classification]
+                    }}</span
+                  >
+                  @if (importLabel(item); as label) {
+                    <span
+                      class="badge ms-1"
+                      [class.text-bg-info]="item.importStatus === 'QUEUED'"
+                      [class.text-bg-success]="item.importStatus === 'IMPORTED'"
+                      [class.text-bg-danger]="item.importStatus === 'FAILED'"
+                      >{{ label }}</span
+                    >
+                  }
+                  @if (item.matchedPath) {
+                    <div class="text-muted text-break">Same as {{ item.matchedPath }}</div>
+                  }
+                  @if (item.error) {
+                    <div class="text-danger">{{ item.error }}</div>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (totalPages() > 1) {
+        <div class="d-flex align-items-center justify-content-center gap-2 py-2 border-top">
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            (click)="goToPage(page() - 1)"
+            [disabled]="page() === 0"
+          >
+            Previous
+          </button>
+          <span class="small">Page {{ page() + 1 }} of {{ totalPages() }}</span>
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            (click)="goToPage(page() + 1)"
+            [disabled]="page() + 1 >= totalPages()"
+          >
+            Next
+          </button>
+        </div>
+      }
+    }
+  </div>
+
+  @if (!running()) {
+    <div class="mt-4">
+      <button
+        type="button"
+        class="btn btn-outline-danger btn-sm"
+        (click)="delete()"
+        [disabled]="busy() || s.imports.queued > 0"
+      >
+        Delete this scan
+      </button>
+      <span class="small text-muted ms-2"
+        >Removes the report only; files and the library stay as they are.</span
+      >
+    </div>
+  }
+}

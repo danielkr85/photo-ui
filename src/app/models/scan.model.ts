@@ -1,0 +1,112 @@
+/** Where a scan reads files: the server's import folder, a folder on this computer, or an S3 bucket. */
+export type ScanSource = 'LOCAL' | 'BROWSER' | 'S3';
+export type ScanStatus = 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+/**
+ * NEW: not in the library; IN_LIBRARY: same content as a library item; DUPLICATE_IN_SCAN: a copy of an earlier file
+ * of this scan; UNSUPPORTED: not a photo or video; ERROR: couldn't be read.
+ */
+export type ScanClassification =
+  'NEW' | 'IN_LIBRARY' | 'DUPLICATE_IN_SCAN' | 'UNSUPPORTED' | 'ERROR';
+export type ImportStatus = 'NONE' | 'QUEUED' | 'IMPORTED' | 'FAILED';
+
+export const SCAN_CLASSIFICATIONS: readonly ScanClassification[] = [
+  'NEW',
+  'IN_LIBRARY',
+  'DUPLICATE_IN_SCAN',
+  'UNSUPPORTED',
+  'ERROR',
+];
+
+/** A scan and its tallies (photo-service ScanResponseDto). */
+export interface Scan {
+  id: number;
+  source: ScanSource;
+  /** LOCAL: server folder; BROWSER: picked folder's name; S3: s3://bucket/prefix. */
+  root: string;
+  bucket: string | null;
+  prefix: string | null;
+  status: ScanStatus;
+  targetOwner: { id: number; displayName: string };
+  filesFound: number;
+  filesProcessed: number;
+  /** Every classification is present. */
+  classifications: Record<ScanClassification, number>;
+  /** Total size of the NEW items. */
+  newBytes: number;
+  imports: { queued: number; imported: number; failed: number };
+  error: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+}
+
+/** Starts a scan (photo-service ScanRequestDto). Only the fields of the chosen source are sent. */
+export interface ScanRequest {
+  source: ScanSource;
+  root?: string;
+  bucket?: string;
+  prefix?: string;
+  targetOwnerId: number;
+}
+
+/** One file a browser scan found. `sha256` only for photos and videos; `error` if it couldn't be read. */
+export interface ScanItemInput {
+  path: string;
+  size: number;
+  lastModified: string | null;
+  sha256?: string;
+  error?: string;
+}
+
+export interface ScanItem {
+  id: number;
+  /** Relative to the scan root (LOCAL, BROWSER) or the object key (S3). */
+  path: string;
+  sizeBytes: number;
+  lastModified: string | null;
+  sha256: string | null;
+  classification: ScanClassification;
+  matchedMediaId: string | null;
+  matchedItemId: number | null;
+  matchedPath: string | null;
+  importStatus: ImportStatus;
+  importedMediaId: string | null;
+  error: string | null;
+}
+
+export interface ScanItemPage {
+  items: ScanItem[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+/** Imports some NEW items, or all of them. */
+export interface ScanImportRequest {
+  itemIds?: number[];
+  all?: boolean;
+}
+
+export interface ScanImportResult {
+  queued: number;
+  skipped: number;
+}
+
+/** Sub-folders of a folder below the server's import root; `path` is relative ('' = the root). */
+export interface ImportFolder {
+  path: string;
+  /** null at the root. */
+  parent: string | null;
+  folders: string[];
+}
+
+/** Most items the API takes in one browser batch. */
+export const SCAN_BATCH_SIZE = 1000;
+
+export const CLASSIFICATION_LABELS: Record<ScanClassification, string> = {
+  NEW: 'New',
+  IN_LIBRARY: 'In library',
+  DUPLICATE_IN_SCAN: 'Duplicate in scan',
+  UNSUPPORTED: 'Unsupported',
+  ERROR: 'Errors',
+};

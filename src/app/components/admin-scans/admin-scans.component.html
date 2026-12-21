@@ -1,0 +1,260 @@
+<h2 class="h3 mb-1">Scans</h2>
+<p class="text-muted small mb-4">
+  Compare a folder or an S3 bucket with the library: find files that aren't in it yet and import
+  them, and find copies you can delete at the source. Scans only read; they never change or delete
+  files.
+</p>
+
+@if (error()) {
+  <div class="alert alert-danger" role="alert">{{ error() }}</div>
+}
+
+<div class="card mb-4">
+  <div class="card-body">
+    <h3 class="h5 card-title">New scan</h3>
+    <form [formGroup]="form" (ngSubmit)="start()" novalidate>
+      @if (formError()) {
+        <div class="alert alert-danger py-2" role="alert">{{ formError() }}</div>
+      }
+      <fieldset class="mb-3">
+        <legend class="form-label fs-6">What to scan</legend>
+        <div class="form-check">
+          <input
+            class="form-check-input"
+            type="radio"
+            id="sourceLocal"
+            value="LOCAL"
+            formControlName="source"
+          />
+          <label class="form-check-label" for="sourceLocal">
+            A folder on the server <span class="text-muted small">(drives mounted for import)</span>
+          </label>
+        </div>
+        <div class="form-check">
+          <input
+            class="form-check-input"
+            type="radio"
+            id="sourceBrowser"
+            value="BROWSER"
+            formControlName="source"
+          />
+          <label class="form-check-label" for="sourceBrowser">
+            A folder on this computer <span class="text-muted small">(read by this browser)</span>
+          </label>
+        </div>
+        <div class="form-check">
+          <input
+            class="form-check-input"
+            type="radio"
+            id="sourceS3"
+            value="S3"
+            formControlName="source"
+          />
+          <label class="form-check-label" for="sourceS3">An S3 bucket</label>
+        </div>
+      </fieldset>
+
+      @switch (source()) {
+        @case ('LOCAL') {
+          <div class="mb-3">
+            <span class="form-label d-block" id="serverFolderLabel">Folder</span>
+            @if (folderError()) {
+              <div class="alert alert-warning py-2 small mb-0" role="alert">
+                {{ folderError() }}
+              </div>
+            } @else if (folder(); as f) {
+              <div class="border rounded" aria-labelledby="serverFolderLabel">
+                <nav aria-label="Folder path" class="px-3 py-2 border-bottom bg-body-tertiary">
+                  <ol class="breadcrumb mb-0 small">
+                    <li class="breadcrumb-item">
+                      <button
+                        type="button"
+                        class="btn btn-link btn-sm p-0 align-baseline"
+                        (click)="openFolder('')"
+                      >
+                        Import folder
+                      </button>
+                    </li>
+                    @for (c of crumbs(f.path); track c.path; let lastCrumb = $last) {
+                      <li class="breadcrumb-item" [class.active]="lastCrumb">
+                        @if (lastCrumb) {
+                          {{ c.name }}
+                        } @else {
+                          <button
+                            type="button"
+                            class="btn btn-link btn-sm p-0 align-baseline"
+                            (click)="openFolder(c.path)"
+                          >
+                            {{ c.name }}
+                          </button>
+                        }
+                      </li>
+                    }
+                  </ol>
+                </nav>
+                <div class="list-group list-group-flush folder-list overflow-auto">
+                  @if (f.parent !== null) {
+                    <button
+                      type="button"
+                      class="list-group-item list-group-item-action small"
+                      (click)="openFolder(f.parent!)"
+                    >
+                      <i class="bi bi-arrow-up me-2" aria-hidden="true"></i>Up
+                    </button>
+                  }
+                  @for (name of f.folders; track name) {
+                    <button
+                      type="button"
+                      class="list-group-item list-group-item-action small"
+                      (click)="openFolder(join(f.path, name))"
+                    >
+                      <i class="bi bi-folder me-2" aria-hidden="true"></i>{{ name }}
+                    </button>
+                  } @empty {
+                    <div class="list-group-item small text-muted">No sub-folders</div>
+                  }
+                </div>
+              </div>
+              <div class="form-text">Scans the folder shown above and everything below it.</div>
+            }
+          </div>
+        }
+        @case ('BROWSER') {
+          <div class="mb-3">
+            <span class="form-label d-block">Folder</span>
+            <label class="btn btn-outline-secondary btn-sm" for="scanFolder">
+              <i class="bi bi-folder2-open me-1" aria-hidden="true"></i>Choose a folder…
+            </label>
+            <input
+              #folderInput
+              id="scanFolder"
+              type="file"
+              class="visually-hidden"
+              webkitdirectory
+              multiple
+              (change)="pickFolder(folderInput)"
+            />
+            @if (picked(); as p) {
+              <span class="ms-2 small">
+                <strong>{{ p.name || 'Folder' }}</strong> · {{ p.files.length }} files
+              </span>
+            }
+            <div class="form-text">
+              Files are hashed in this browser; nothing is uploaded until you import. Keep this tab
+              open while it runs.
+            </div>
+          </div>
+        }
+        @case ('S3') {
+          <div class="row g-2 mb-3">
+            <div class="col-12 col-md-5">
+              <label for="scanBucket" class="form-label">Bucket</label>
+              <input
+                id="scanBucket"
+                type="text"
+                class="form-control"
+                formControlName="bucket"
+                autocomplete="off"
+              />
+            </div>
+            <div class="col-12 col-md-7">
+              <label for="scanPrefix" class="form-label"
+                >Prefix <span class="text-muted small">(optional)</span></label
+              >
+              <input
+                id="scanPrefix"
+                type="text"
+                class="form-control"
+                formControlName="prefix"
+                placeholder="e.g. old-phone/DCIM/"
+                autocomplete="off"
+              />
+            </div>
+            <div class="form-text">
+              The service's AWS credentials need read access to this bucket.
+            </div>
+          </div>
+        }
+      }
+
+      <div class="mb-3 page-narrow">
+        <label for="scanOwner" class="form-label">Imported files belong to</label>
+        <select
+          id="scanOwner"
+          class="form-select"
+          [class.is-invalid]="serverError(form.controls.targetOwnerId)"
+          (change)="form.controls.targetOwnerId.setValue(+$any($event.target).value)"
+        >
+          @for (u of users(); track u.id) {
+            <option [value]="u.id" [selected]="form.controls.targetOwnerId.value === u.id">
+              {{ u.displayName }}
+            </option>
+          }
+        </select>
+        <div class="invalid-feedback">{{ serverError(form.controls.targetOwnerId) }}</div>
+      </div>
+
+      <button type="submit" class="btn btn-primary" [disabled]="starting()">
+        @if (starting()) {
+          <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+        }
+        Start scan
+      </button>
+    </form>
+  </div>
+</div>
+
+<h3 class="h5">Earlier scans</h3>
+@if (loading()) {
+  <div class="text-center my-4">
+    <div class="spinner-border text-secondary" role="status">
+      <span class="visually-hidden">Loading…</span>
+    </div>
+  </div>
+} @else if (scans().length === 0 && !error()) {
+  <div class="card bg-body-tertiary border-0">
+    <div class="card-body p-4 text-center text-muted">No scans yet.</div>
+  </div>
+} @else {
+  <div class="list-group">
+    @for (scan of scans(); track scan.id) {
+      <a class="list-group-item list-group-item-action" [routerLink]="['/admin/scans', scan.id]">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <i
+            class="bi"
+            [class.bi-hdd]="scan.source === 'LOCAL'"
+            [class.bi-laptop]="scan.source === 'BROWSER'"
+            [class.bi-bucket]="scan.source === 'S3'"
+            aria-hidden="true"
+          ></i>
+          <span class="fw-medium text-break">{{ scan.root }}</span>
+          <span
+            class="badge ms-auto"
+            [class.text-bg-primary]="scan.status === 'RUNNING'"
+            [class.text-bg-success]="scan.status === 'COMPLETED'"
+            [class.text-bg-danger]="scan.status === 'FAILED'"
+            [class.text-bg-secondary]="scan.status === 'CANCELLED'"
+            >{{ scan.status | titlecase }}</span
+          >
+        </div>
+        <div class="small text-muted mt-1">
+          {{ formatDateTime(scan.startedAt) }} · {{ progressText(scan) }} · for
+          {{ scan.targetOwner.displayName }}
+        </div>
+        <div class="small mt-1">
+          <span class="me-3"
+            >{{ scan.classifications.NEW }} new ({{ formatBytes(scan.newBytes) }})</span
+          >
+          <span class="me-3">{{ scan.classifications.IN_LIBRARY }} in library</span>
+          <span class="me-3"
+            >{{ scan.classifications.DUPLICATE_IN_SCAN }}
+            {{ scan.classifications.DUPLICATE_IN_SCAN === 1 ? 'duplicate' : 'duplicates' }}</span
+          >
+          @if (scan.imports.imported) {
+            <span class="me-3">{{ scan.imports.imported }} imported</span>
+          }
+        </div>
+      </a>
+    }
+  </div>
+}

@@ -2,13 +2,16 @@ import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core'
 
 export type ThemePreference = 'light' | 'dark' | 'auto';
 export type Theme = 'light' | 'dark';
+export type Palette = 'sunset' | 'ocean' | 'meadow';
 
-/** Must match the inline script in index.html, which applies the theme before Angular starts (no flash). */
+// public/theme-init.js applies both choices before Angular starts (no flash): keep it in step with these.
 export const THEME_STORAGE_KEY = 'photos-theme';
+export const PALETTE_STORAGE_KEY = 'photos-palette';
 
 /**
- * Light / dark / follow the system, applied as Bootstrap's `data-bs-theme` on `<html>`. The choice is a per-device
- * display preference, so it lives in localStorage (it is not account data and holds nothing sensitive).
+ * Two independent choices, applied as attributes on `<html>`: brightness (light / dark / follow the system, Bootstrap's
+ * `data-bs-theme`) and colour palette (`data-palette`, styled in themes.css). Both are per-device display preferences,
+ * so they live in localStorage (they are not account data and hold nothing sensitive).
  */
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
@@ -17,7 +20,9 @@ export class ThemeService {
 
   readonly preference = signal<ThemePreference>(readStoredPreference());
 
-  /** The theme actually shown. Charts read this to redraw with the new colours. */
+  readonly palette = signal<Palette>(readStoredPalette());
+
+  /** The brightness actually shown. */
   readonly theme = computed<Theme>(() => {
     const pref = this.preference();
     return pref === 'auto' ? (this.systemDark() ? 'dark' : 'light') : pref;
@@ -47,10 +52,19 @@ export class ThemeService {
     this.apply();
   }
 
-  // Set synchronously (not in an effect) so the attribute is already in place when a chart reacts to `theme()`
-  // and reads its colours from CSS.
+  setPalette(palette: Palette): void {
+    this.palette.set(palette);
+    try {
+      localStorage.setItem(PALETTE_STORAGE_KEY, palette);
+    } catch {
+      // Storage blocked (private mode): the choice still applies until the page reloads.
+    }
+    this.apply();
+  }
+
   private apply(): void {
     document.documentElement.setAttribute('data-bs-theme', this.theme());
+    document.documentElement.setAttribute('data-palette', this.palette());
   }
 }
 
@@ -60,5 +74,14 @@ function readStoredPreference(): ThemePreference {
     return stored === 'light' || stored === 'dark' ? stored : 'auto';
   } catch {
     return 'auto';
+  }
+}
+
+function readStoredPalette(): Palette {
+  try {
+    const stored = localStorage.getItem(PALETTE_STORAGE_KEY);
+    return stored === 'ocean' || stored === 'meadow' ? stored : 'sunset';
+  } catch {
+    return 'sunset';
   }
 }

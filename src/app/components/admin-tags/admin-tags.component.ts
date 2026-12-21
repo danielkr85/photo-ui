@@ -7,6 +7,7 @@ import { Tag, TAG_NAME_MAX_LENGTH } from '../../models/tag.model';
 import { AdminGroupService } from '../../services/group.service';
 import { AdminTagService, TagService } from '../../services/tag.service';
 import { applyServerErrors, serverError } from '../../shared/form-errors';
+import { tagColorClass } from '../../shared/tag-color';
 
 /**
  * Admin-only sharing: which groups can see items carrying each tag. Also renames and deletes tags. Tags are
@@ -18,6 +19,7 @@ import { applyServerErrors, serverError } from '../../shared/form-errors';
   templateUrl: './admin-tags.component.html',
 })
 export class AdminTagsComponent implements OnInit {
+  protected readonly tagColorClass = tagColorClass;
   private readonly tagService = inject(TagService);
   private readonly adminTagService = inject(AdminTagService);
   private readonly groupService = inject(AdminGroupService);

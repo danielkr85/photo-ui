@@ -14,14 +14,14 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { forkJoin, Subscription } from 'rxjs';
 import { apiErrorMessage } from '../../models/api-error.model';
-import { MediaDetail, MediaFilter, MediaSummary } from '../../models/media.model';
+import { MediaDetail, MediaFilter, MediaSummary, PENDING_STATUSES } from '../../models/media.model';
 import { Tag } from '../../models/tag.model';
 import { AuthService } from '../../services/auth.service';
 import { MediaService } from '../../services/media.service';
 import { TagService } from '../../services/tag.service';
 import { UploadQueueService } from '../../services/upload-queue.service';
 import { isIsoDate } from '../../shared/dates';
-import { formatDay, localDayKey } from '../../shared/format';
+import { formatDay, localDayKey, formatDuration } from '../../shared/format';
 import { MediaViewerComponent } from '../media-viewer/media-viewer.component';
 
 const PAGE_SIZE = 60;
@@ -35,8 +35,10 @@ export function filterFromParams(params: ParamMap): MediaFilter {
     .map(Number)
     .filter((n) => Number.isInteger(n) && n > 0);
   const owner = params.get('owner');
+  const type = params.get('type');
   return {
     q: params.get('q') ?? undefined,
+    type: type === 'PHOTO' || type === 'VIDEO' ? type : undefined,
     from: isIsoDate(params.get('from')) ? params.get('from')! : undefined,
     to: isIsoDate(params.get('to')) ? params.get('to')! : undefined,
     tags: tags.length ? tags : undefined,
@@ -49,6 +51,7 @@ export function filterFromParams(params: ParamMap): MediaFilter {
 function filterToParams(f: MediaFilter): Record<string, string | null> {
   return {
     q: f.q?.trim() || null,
+    type: f.type ?? null,
     from: f.from || null,
     to: f.to || null,
     tags: f.tags?.length ? f.tags.join(',') : null,
@@ -366,10 +369,13 @@ export class LibraryComponent implements OnInit {
       });
   }
 
-  /** Items that were still processing get their thumbnails as soon as they are ready. */
+  /** "1:05" or "1:02:03" for a video's length. */
+  readonly formatDuration = formatDuration;
+
+  /** Items that were still importing or processing get their thumbnails as soon as they are ready. */
   private refreshProcessing(): void {
     const processing = this.items()
-      .filter((i) => i.status === 'PROCESSING')
+      .filter((i) => i.status === 'PROCESSING' || i.status === 'IMPORTING')
       .slice(0, 10);
     if (processing.length === 0) {
       return;
@@ -378,7 +384,9 @@ export class LibraryComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (details) =>
-          details.filter((d) => d.status !== 'PROCESSING').forEach((d) => this.onChanged(d)),
+          details
+            .filter((d) => !PENDING_STATUSES.includes(d.status))
+            .forEach((d) => this.onChanged(d)),
         error: () => {}, // try again on the next tick
       });
   }

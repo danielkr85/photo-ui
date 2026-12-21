@@ -24,7 +24,17 @@
     }
 
     @if (media(); as m) {
-      @if (m.previewUrl ?? m.thumbUrl; as src) {
+      @if (m.type === 'VIDEO' && m.playbackUrl) {
+        <!-- Presigned S3 URL: S3 answers range requests, so seeking works. -->
+        <video
+          [src]="m.playbackUrl"
+          [poster]="m.previewUrl ?? ''"
+          controls
+          playsinline
+          preload="metadata"
+          [attr.aria-label]="m.title ?? m.originalFilename"
+        ></video>
+      } @else if (m.previewUrl ?? m.thumbUrl; as src) {
         @if (!imageLoaded()) {
           <div class="spinner-border text-light position-absolute" role="status">
             <span class="visually-hidden">Loading image…</span>
@@ -148,10 +158,11 @@
         }
       }
 
-      @if (m.status === 'PROCESSING') {
+      @if (m.status === 'PROCESSING' || m.status === 'IMPORTING') {
         <div class="alert alert-info py-2 small" role="status">
-          <i class="bi bi-hourglass-split me-1"></i>Still processing: the preview and camera details
-          appear shortly.
+          <i class="bi bi-hourglass-split me-1"></i>Still
+          {{ m.status === 'IMPORTING' ? 'importing' : 'processing' }}: the preview and
+          {{ m.type === 'VIDEO' ? 'video details' : 'camera details' }} appear shortly.
         </div>
       } @else if (m.status === 'FAILED') {
         <div class="alert alert-warning py-2 small" role="status">
@@ -174,7 +185,7 @@
         <ul class="list-unstyled mb-2">
           @for (tag of m.tags; track tag.id) {
             <li class="d-flex align-items-center gap-2 mb-1">
-              <span class="badge text-bg-secondary">{{ tag.name }}</span>
+              <span class="badge" [class]="tagColorClass(tag.id)">{{ tag.name }}</span>
               @if (tag.sharedWith.length) {
                 <span class="small text-body-secondary"
                   ><i class="bi bi-people me-1" aria-hidden="true"></i>Shared with
@@ -255,6 +266,13 @@
             {{ formatBytes(m.sizeBytes) }}
             @if (m.width && m.height) {
               · {{ m.width }} × {{ m.height }}
+            }
+            @if (m.durationMs) {
+              · {{ formatDuration(m.durationMs) }}
+            }
+            @if (m.videoCodec) {
+              <br />{{ m.videoCodec.toUpperCase()
+              }}{{ m.audioCodec ? ' / ' + m.audioCodec.toUpperCase() : '' }}
             }
           </span>
         </dd>

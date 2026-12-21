@@ -1,0 +1,405 @@
+/*
+ * Colour palettes. Each sets Bootstrap's variables for one data-palette + data-bs-theme pair (see ThemeService);
+ * the shared rules below cover what the compiled Bootstrap CSS hard-codes as blue or grey.
+ */
+
+[data-palette='sunset'][data-bs-theme='light'] {
+  --bs-body-bg: #fff8f1;
+  --bs-body-bg-rgb: 255, 248, 241;
+  --bs-body-color: #3d2b2e;
+  --bs-body-color-rgb: 61, 43, 46;
+  --bs-emphasis-color: #3d2b2e;
+  --bs-emphasis-color-rgb: 61, 43, 46;
+  --bs-heading-color: inherit;
+  --bs-secondary-color: rgba(61, 43, 46, 0.8);
+  --bs-tertiary-color: rgba(61, 43, 46, 0.6);
+  --bs-secondary-bg: #fbe2cf;
+  --bs-secondary-bg-rgb: 251, 226, 207;
+  --bs-tertiary-bg: #ffeedd;
+  --bs-tertiary-bg-rgb: 255, 238, 221;
+  --bs-border-color: #efd3bf;
+  --bs-border-color-translucent: #efd3bf;
+  --bs-link-color: #ae3624;
+  --bs-link-color-rgb: 174, 54, 36;
+  --bs-link-hover-color: #a43523;
+  --bs-link-hover-color-rgb: 164, 53, 35;
+  --bs-primary: #c2412d;
+  --bs-primary-rgb: 194, 65, 45;
+  --bs-primary-bg-subtle: #f6e4e2;
+  --bs-primary-border-subtle: #e4aaa1;
+  --bs-primary-text-emphasis: #a43523;
+  --bs-info-bg-subtle: #f6e4e2;
+  --bs-info-border-subtle: #e4aaa1;
+  --bs-info-text-emphasis: #3d2b2e;
+  --app-surface: #ffffff;
+  --app-on-primary: #ffffff;
+  --app-primary-hover: #a43523;
+  --app-accent: #f59e5b;
+  --app-nav-start: #ffd9c2;
+  --app-nav-end: #ffd3e0;
+  --app-glow: #ffe6d1;
+  --app-shadow-rgb: 138, 74, 48;
+}
+
+[data-palette='sunset'][data-bs-theme='dark'] {
+  --bs-body-bg: #231820;
+  --bs-body-bg-rgb: 35, 24, 32;
+  --bs-body-color: #f6e7ea;
+  --bs-body-color-rgb: 246, 231, 234;
+  --bs-emphasis-color: #f6e7ea;
+  --bs-emphasis-color-rgb: 246, 231, 234;
+  --bs-heading-color: inherit;
+  --bs-secondary-color: rgba(246, 231, 234, 0.8);
+  --bs-tertiary-color: rgba(246, 231, 234, 0.6);
+  --bs-secondary-bg: #43303d;
+  --bs-secondary-bg-rgb: 67, 48, 61;
+  --bs-tertiary-bg: #2c1e28;
+  --bs-tertiary-bg-rgb: 44, 30, 40;
+  --bs-border-color: #533c4b;
+  --bs-border-color-translucent: #533c4b;
+  --bs-link-color: #ffab90;
+  --bs-link-color-rgb: 255, 171, 144;
+  --bs-link-hover-color: #ffab90;
+  --bs-link-hover-color-rgb: 255, 171, 144;
+  --bs-primary: #ff9a7a;
+  --bs-primary-rgb: 255, 154, 122;
+  --bs-primary-bg-subtle: #623e3e;
+  --bs-primary-border-subtle: #8d574f;
+  --bs-primary-text-emphasis: #ffab90;
+  --bs-info-bg-subtle: #623e3e;
+  --bs-info-border-subtle: #8d574f;
+  --bs-info-text-emphasis: #f6e7ea;
+  --app-surface: #30212b;
+  --app-on-primary: #2b120c;
+  --app-primary-hover: #ffb199;
+  --app-accent: #ffc078;
+  --app-nav-start: #43253a;
+  --app-nav-end: #4a2a28;
+  --app-glow: #3a2230;
+  --app-shadow-rgb: 0, 0, 0;
+}
+
+[data-palette='ocean'][data-bs-theme='light'] {
+  --bs-body-bg: #f0fafb;
+  --bs-body-bg-rgb: 240, 250, 251;
+  --bs-body-color: #17333b;
+  --bs-body-color-rgb: 23, 51, 59;
+  --bs-emphasis-color: #17333b;
+  --bs-emphasis-color-rgb: 23, 51, 59;
+  --bs-heading-color: inherit;
+  --bs-secondary-color: rgba(23, 51, 59, 0.8);
+  --bs-tertiary-color: rgba(23, 51, 59, 0.6);
+  --bs-secondary-bg: #cbe9ee;
+  --bs-secondary-bg-rgb: 203, 233, 238;
+  --bs-tertiary-bg: #ddf2f5;
+  --bs-tertiary-bg-rgb: 221, 242, 245;
+  --bs-border-color: #bcdde3;
+  --bs-border-color-translucent: #bcdde3;
+  --bs-link-color: #0a6677;
+  --bs-link-color-rgb: 10, 102, 119;
+  --bs-link-hover-color: #095c6b;
+  --bs-link-hover-color-rgb: 9, 92, 107;
+  --bs-primary: #0b7285;
+  --bs-primary-rgb: 11, 114, 133;
+  --bs-primary-bg-subtle: #ddebee;
+  --bs-primary-border-subtle: #91c0c8;
+  --bs-primary-text-emphasis: #095c6b;
+  --bs-info-bg-subtle: #ddebee;
+  --bs-info-border-subtle: #91c0c8;
+  --bs-info-text-emphasis: #17333b;
+  --app-surface: #ffffff;
+  --app-on-primary: #ffffff;
+  --app-primary-hover: #095c6b;
+  --app-accent: #ffd166;
+  --app-nav-start: #c5eef2;
+  --app-nav-end: #d3e4ff;
+  --app-glow: #d6f3f5;
+  --app-shadow-rgb: 20, 96, 110;
+}
+
+[data-palette='ocean'][data-bs-theme='dark'] {
+  --bs-body-bg: #0e1f29;
+  --bs-body-bg-rgb: 14, 31, 41;
+  --bs-body-color: #e2f3f6;
+  --bs-body-color-rgb: 226, 243, 246;
+  --bs-emphasis-color: #e2f3f6;
+  --bs-emphasis-color-rgb: 226, 243, 246;
+  --bs-heading-color: inherit;
+  --bs-secondary-color: rgba(226, 243, 246, 0.8);
+  --bs-tertiary-color: rgba(226, 243, 246, 0.6);
+  --bs-secondary-bg: #21404f;
+  --bs-secondary-bg-rgb: 33, 64, 79;
+  --bs-tertiary-bg: #132834;
+  --bs-tertiary-bg-rgb: 19, 40, 52;
+  --bs-border-color: #2e5263;
+  --bs-border-color-translucent: #2e5263;
+  --bs-link-color: #7ad8e5;
+  --bs-link-color-rgb: 122, 216, 229;
+  --bs-link-hover-color: #7ad8e5;
+  --bs-link-hover-color-rgb: 122, 216, 229;
+  --bs-primary: #5fd0df;
+  --bs-primary-rgb: 95, 208, 223;
+  --bs-primary-bg-subtle: #285462;
+  --bs-primary-border-subtle: #377684;
+  --bs-primary-text-emphasis: #7ad8e5;
+  --bs-info-bg-subtle: #285462;
+  --bs-info-border-subtle: #377684;
+  --bs-info-text-emphasis: #e2f3f6;
+  --app-surface: #162d3a;
+  --app-on-primary: #062126;
+  --app-primary-hover: #8adee9;
+  --app-accent: #ffd98a;
+  --app-nav-start: #123c4a;
+  --app-nav-end: #1a2f52;
+  --app-glow: #12343f;
+  --app-shadow-rgb: 0, 0, 0;
+}
+
+[data-palette='meadow'][data-bs-theme='light'] {
+  --bs-body-bg: #f6faef;
+  --bs-body-bg-rgb: 246, 250, 239;
+  --bs-body-color: #26331f;
+  --bs-body-color-rgb: 38, 51, 31;
+  --bs-emphasis-color: #26331f;
+  --bs-emphasis-color-rgb: 38, 51, 31;
+  --bs-heading-color: inherit;
+  --bs-secondary-color: rgba(38, 51, 31, 0.8);
+  --bs-tertiary-color: rgba(38, 51, 31, 0.6);
+  --bs-secondary-bg: #dceac8;
+  --bs-secondary-bg-rgb: 220, 234, 200;
+  --bs-tertiary-bg: #e9f3da;
+  --bs-tertiary-bg-rgb: 233, 243, 218;
+  --bs-border-color: #cbddb2;
+  --bs-border-color-translucent: #cbddb2;
+  --bs-link-color: #356e30;
+  --bs-link-color-rgb: 53, 110, 48;
+  --bs-link-hover-color: #30642c;
+  --bs-link-hover-color-rgb: 48, 100, 44;
+  --bs-primary: #3b7a36;
+  --bs-primary-rgb: 59, 122, 54;
+  --bs-primary-bg-subtle: #e4ece3;
+  --bs-primary-border-subtle: #a7c3a5;
+  --bs-primary-text-emphasis: #30642c;
+  --bs-info-bg-subtle: #e4ece3;
+  --bs-info-border-subtle: #a7c3a5;
+  --bs-info-text-emphasis: #26331f;
+  --app-surface: #ffffff;
+  --app-on-primary: #ffffff;
+  --app-primary-hover: #30642c;
+  --app-accent: #f2b134;
+  --app-nav-start: #d7efc0;
+  --app-nav-end: #fdedb8;
+  --app-glow: #e8f5d3;
+  --app-shadow-rgb: 76, 107, 42;
+}
+
+[data-palette='meadow'][data-bs-theme='dark'] {
+  --bs-body-bg: #16201a;
+  --bs-body-bg-rgb: 22, 32, 26;
+  --bs-body-color: #e8f2e3;
+  --bs-body-color-rgb: 232, 242, 227;
+  --bs-emphasis-color: #e8f2e3;
+  --bs-emphasis-color-rgb: 232, 242, 227;
+  --bs-heading-color: inherit;
+  --bs-secondary-color: rgba(232, 242, 227, 0.8);
+  --bs-tertiary-color: rgba(232, 242, 227, 0.6);
+  --bs-secondary-bg: #2e4033;
+  --bs-secondary-bg-rgb: 46, 64, 51;
+  --bs-tertiary-bg: #1c2920;
+  --bs-tertiary-bg-rgb: 28, 41, 32;
+  --bs-border-color: #3d5443;
+  --bs-border-color-translucent: #3d5443;
+  --bs-link-color: #a0d993;
+  --bs-link-color-rgb: 160, 217, 147;
+  --bs-link-hover-color: #a0d993;
+  --bs-link-hover-color-rgb: 160, 217, 147;
+  --bs-primary: #8fd17f;
+  --bs-primary-rgb: 143, 209, 127;
+  --bs-primary-bg-subtle: #3b543a;
+  --bs-primary-border-subtle: #52774d;
+  --bs-primary-text-emphasis: #a0d993;
+  --bs-info-bg-subtle: #3b543a;
+  --bs-info-border-subtle: #52774d;
+  --bs-info-text-emphasis: #e8f2e3;
+  --app-surface: #202d24;
+  --app-on-primary: #0f2209;
+  --app-primary-hover: #a9dd9c;
+  --app-accent: #f5c869;
+  --app-nav-start: #23422a;
+  --app-nav-end: #3d3a1c;
+  --app-glow: #213524;
+  --app-shadow-rgb: 0, 0, 0;
+}
+
+.swatch-sunset {
+  background: linear-gradient(135deg, #c2412d 50%, #f59e5b 50%);
+}
+
+.swatch-ocean {
+  background: linear-gradient(135deg, #0b7285 50%, #ffd166 50%);
+}
+
+.swatch-meadow {
+  background: linear-gradient(135deg, #3b7a36 50%, #f2b134 50%);
+}
+
+/* Tag colours (see shared/tag-color.ts). The same in every palette, so a tag is recognisable. */
+.tag-color-0 {
+  background-color: #ffd9d2;
+  color: #8a2313;
+}
+[data-bs-theme='dark'] .tag-color-0 {
+  background-color: #5c2a22;
+  color: #ffd0c6;
+}
+.tag-color-1 {
+  background-color: #ffe8b3;
+  color: #6b4600;
+}
+[data-bs-theme='dark'] .tag-color-1 {
+  background-color: #544013;
+  color: #ffe4a3;
+}
+.tag-color-2 {
+  background-color: #d4efc4;
+  color: #2c5a1c;
+}
+[data-bs-theme='dark'] .tag-color-2 {
+  background-color: #2d4a22;
+  color: #d2f0c3;
+}
+.tag-color-3 {
+  background-color: #c8eef1;
+  color: #0a535f;
+}
+[data-bs-theme='dark'] .tag-color-3 {
+  background-color: #11474f;
+  color: #bdeef3;
+}
+.tag-color-4 {
+  background-color: #d9e2ff;
+  color: #253f8f;
+}
+[data-bs-theme='dark'] .tag-color-4 {
+  background-color: #27396e;
+  color: #d5dfff;
+}
+.tag-color-5 {
+  background-color: #f3d9f5;
+  color: #6f2378;
+}
+[data-bs-theme='dark'] .tag-color-5 {
+  background-color: #522a57;
+  color: #f4d2f7;
+}
+
+/* ---- Shared component colours ---- */
+
+.btn-primary,
+.btn-secondary {
+  --bs-btn-color: var(--app-on-primary);
+  --bs-btn-bg: var(--bs-primary);
+  --bs-btn-border-color: var(--bs-primary);
+  --bs-btn-hover-color: var(--app-on-primary);
+  --bs-btn-hover-bg: var(--app-primary-hover);
+  --bs-btn-hover-border-color: var(--app-primary-hover);
+  --bs-btn-active-color: var(--app-on-primary);
+  --bs-btn-active-bg: var(--app-primary-hover);
+  --bs-btn-active-border-color: var(--app-primary-hover);
+  --bs-btn-disabled-color: var(--app-on-primary);
+  --bs-btn-disabled-bg: var(--bs-primary);
+  --bs-btn-disabled-border-color: var(--bs-primary);
+  --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+}
+
+.btn-outline-primary,
+.btn-outline-secondary {
+  --bs-btn-color: var(--bs-link-color);
+  --bs-btn-border-color: var(--bs-primary);
+  --bs-btn-hover-color: var(--app-on-primary);
+  --bs-btn-hover-bg: var(--bs-primary);
+  --bs-btn-hover-border-color: var(--bs-primary);
+  --bs-btn-active-color: var(--app-on-primary);
+  --bs-btn-active-bg: var(--bs-primary);
+  --bs-btn-active-border-color: var(--bs-primary);
+  --bs-btn-disabled-color: var(--bs-secondary-color);
+  --bs-btn-disabled-border-color: var(--bs-border-color);
+  --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+}
+
+/* The quieter of the two outlines. */
+.btn-outline-secondary {
+  --bs-btn-color: var(--bs-body-color);
+  --bs-btn-border-color: var(--bs-primary-border-subtle);
+}
+
+.btn-link {
+  --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+}
+
+.text-bg-primary {
+  color: var(--app-on-primary) !important;
+  background-color: var(--bs-primary) !important;
+}
+
+.text-bg-secondary {
+  color: var(--bs-body-color) !important;
+  background-color: var(--bs-secondary-bg) !important;
+}
+
+.card {
+  --bs-card-bg: var(--app-surface);
+}
+
+.list-group {
+  --bs-list-group-bg: var(--app-surface);
+  --bs-list-group-active-bg: var(--bs-primary);
+  --bs-list-group-active-border-color: var(--bs-primary);
+  --bs-list-group-active-color: var(--app-on-primary);
+}
+
+.table {
+  --bs-table-bg: transparent;
+}
+
+.dropdown-menu {
+  --bs-dropdown-bg: var(--app-surface);
+  --bs-dropdown-link-hover-bg: var(--bs-primary-bg-subtle);
+  --bs-dropdown-link-active-bg: var(--bs-primary);
+  --bs-dropdown-link-active-color: var(--app-on-primary);
+}
+
+.progress {
+  --bs-progress-bar-bg: var(--bs-primary);
+}
+
+.progress-bar.bg-secondary {
+  background-color: var(--app-accent) !important;
+}
+
+.form-control,
+.form-select {
+  background-color: var(--app-surface);
+}
+
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+  border-color: var(--bs-primary);
+  box-shadow: 0 0 0 0.25rem rgba(var(--bs-primary-rgb), 0.3);
+}
+
+.form-check-input:checked {
+  background-color: var(--bs-primary);
+  border-color: var(--bs-primary);
+}
+
+/* The dark palettes have light primaries, where Bootstrap's white tick would vanish. */
+[data-bs-theme='dark'] .form-check-input:checked[type='checkbox'] {
+  --bs-form-check-bg-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%231b1b1b' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e%3c/svg%3e");
+}
+
+.navbar .nav-link:focus-visible,
+.navbar-brand:focus-visible {
+  box-shadow: 0 0 0 0.25rem rgba(var(--bs-primary-rgb), 0.3);
+}

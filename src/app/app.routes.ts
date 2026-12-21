@@ -34,6 +34,18 @@ const appRoutes: Routes = [
       ),
   },
   {
+    path: 'admin/scans',
+    canActivate: [adminGuard],
+    loadComponent: () =>
+      import('./components/admin-scans/admin-scans.component').then((m) => m.AdminScansComponent),
+  },
+  {
+    path: 'admin/scans/:id',
+    canActivate: [adminGuard],
+    loadComponent: () =>
+      import('./components/admin-scan/admin-scan.component').then((m) => m.AdminScanComponent),
+  },
+  {
     path: 'admin/tags',
     canActivate: [adminGuard],
     loadComponent: () =>

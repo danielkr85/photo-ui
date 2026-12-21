@@ -2,9 +2,10 @@ import { computed, effect, inject, Injectable, signal, untracked } from '@angula
 import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom, last, Subject, takeUntil, tap } from 'rxjs';
 import { apiErrorMessage, isApiError } from '../models/api-error.model';
-import { ACCEPTED_EXTENSIONS, UploadStart } from '../models/upload.model';
+import { isAcceptedFile, UploadStart } from '../models/upload.model';
 import { sha256File } from '../shared/hash';
 import { AuthService } from './auth.service';
+import { AdminScanService } from './scan.service';
 import { UploadService } from './upload.service';
 
 export type UploadState =
@@ -19,6 +20,15 @@ export interface UploadItem {
   message: string | null;
   /** The new item (done) or the existing one (duplicate, if visible). */
   mediaId: string | null;
+  /** Set for an admin importing a browser-scan item: the hash is known and the scan starts the upload. */
+  scanImport?: ScanImport;
+}
+
+/** A file found by a browser scan, uploaded for the scan's owner. */
+export interface ScanImport {
+  scanId: number;
+  itemId: number;
+  sha256: string;
 }
 
 /** Parts sent at once per file. */
@@ -34,6 +44,7 @@ const PART_ATTEMPTS = 3;
 export class UploadQueueService {
   private readonly uploads = inject(UploadService);
   private readonly auth = inject(AuthService);
+  private readonly scans = inject(AdminScanService);
 
   private nextId = 1;
   private running = false;
@@ -80,18 +91,48 @@ export class UploadQueueService {
   add(files: Iterable<File>): void {
     const added: UploadItem[] = [];
     for (const file of files) {
-      const supported = ACCEPTED_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext));
+      const supported = isAcceptedFile(file.name);
       added.push({
         id: this.nextId++,
         file,
         state: supported ? 'queued' : 'failed',
         progress: 0,
-        message: supported ? null : 'Not a supported photo type (JPEG, PNG, GIF, WebP, HEIC, TIFF)',
+        message: supported
+          ? null
+          : 'Not a supported photo or video type (JPEG, PNG, GIF, WebP, HEIC, TIFF, MP4, MOV, …)',
         mediaId: null,
       });
     }
     this.items.update((items) => [...items, ...added]);
     void this.run();
+  }
+
+  /**
+   * Admin: uploads files a browser scan found to belong to the scan's owner. Already-queued items of the same scan
+   * are not added twice.
+   */
+  addScanImports(entries: { file: File; scanImport: ScanImport }[]): number {
+    const queued = new Set(
+      this.items()
+        .filter(
+          (i) => i.scanImport && ['queued', 'hashing', 'uploading', 'completing'].includes(i.state),
+        )
+        .map((i) => `${i.scanImport!.scanId}/${i.scanImport!.itemId}`),
+    );
+    const added: UploadItem[] = entries
+      .filter((e) => !queued.has(`${e.scanImport.scanId}/${e.scanImport.itemId}`))
+      .map((e) => ({
+        id: this.nextId++,
+        file: e.file,
+        state: 'queued' as const,
+        progress: 0,
+        message: null,
+        mediaId: null,
+        scanImport: e.scanImport,
+      }));
+    this.items.update((items) => [...items, ...added]);
+    void this.run();
+    return added.length;
   }
 
   retry(id: number): void {
@@ -139,26 +180,33 @@ export class UploadQueueService {
     const cancelled = () => this.items().find((i) => i.id === item.id)?.state === 'cancelled';
     let started: UploadStart | null = null;
     try {
-      this.patch(item.id, { state: 'hashing', progress: 0 });
-      const sha256 = await sha256File(
-        item.file,
-        (p) => this.patch(item.id, { progress: p }),
-        cancelled,
-      );
-
-      started = await firstValueFrom(
-        this.uploads
-          .startUpload({
-            filename: item.file.name,
-            size: item.file.size,
-            mimeType: item.file.type,
-            sha256,
-            lastModified: item.file.lastModified
-              ? new Date(item.file.lastModified).toISOString()
-              : null,
-          })
-          .pipe(takeUntil(cancel$)),
-      );
+      const scanImport = item.scanImport;
+      if (scanImport) {
+        // The scan already hashed it; the server checks the hash again after the upload.
+        started = await firstValueFrom(
+          this.scans.uploadItem(scanImport.scanId, scanImport.itemId).pipe(takeUntil(cancel$)),
+        );
+      } else {
+        this.patch(item.id, { state: 'hashing', progress: 0 });
+        const sha256 = await sha256File(
+          item.file,
+          (p) => this.patch(item.id, { progress: p }),
+          cancelled,
+        );
+        started = await firstValueFrom(
+          this.uploads
+            .startUpload({
+              filename: item.file.name,
+              size: item.file.size,
+              mimeType: item.file.type,
+              sha256,
+              lastModified: item.file.lastModified
+                ? new Date(item.file.lastModified).toISOString()
+                : null,
+            })
+            .pipe(takeUntil(cancel$)),
+        );
+      }
       this.patch(item.id, { state: 'uploading', progress: 0, mediaId: started.mediaId });
       const parts = await this.sendParts(item, started, cancel$);
 

@@ -41,11 +41,15 @@ work done.
 src/app/
 ├── components/<name>/   one folder per component: .ts + .html (+ .css only if it has styles, + .spec.ts)
 │                        library (home: grid, filters, bulk tags), media-viewer (overlay used by library),
-│                        upload, login, profile, admin-users, admin-groups, admin-tags
+│                        upload, login, profile, admin-users, admin-groups, admin-tags,
+│                        admin-scans (list + start form), admin-scan (one scan's report and imports)
 ├── services/            all HTTP calls; one service per backend resource (AdminUserService in user.service.ts,
 │                        AdminGroupService in group.service.ts, TagService + AdminTagService in tag.service.ts,
-│                        MediaService, UploadService), plus ThemeService and UploadQueueService (root-scoped
-│                        upload queue: hash → start → parts to S3 → complete; cleared on sign-out)
+│                        MediaService, UploadService, AdminScanService in scan.service.ts), plus ThemeService,
+│                        UploadQueueService (root-scoped upload queue: hash → start → parts to S3 → complete;
+│                        also uploads browser-scan items via the scan; cleared on sign-out) and
+│                        BrowserScanService (hashes a picked folder for a BROWSER scan, keeps its files for
+│                        importing in this tab; cleared on sign-out)
 ├── models/              TS types mirroring backend DTOs, plus small pure helpers (apiErrorMessage)
 ├── interceptors/        auth.interceptor.ts (bearer token, refresh-and-retry, credentials on /auth)
 ├── guards/              authGuard, adminGuard, guestGuard
@@ -54,8 +58,9 @@ src/app/
 └── testing/             fixtures for specs (auth-fixtures.ts, api-fixtures.ts)
 ```
 Routes (`app.routes.ts`) are lazy `loadComponent`s. Everything except `/login` sits under the `authGuard` parent;
-admin pages (`/admin/users`, `/admin/groups`, `/admin/tags`) also need `adminGuard`. `/upload` is the upload page.
-Library filters live in the URL query (`q`, `from`, `to`, `tags`, `tagMode`, `owner`, `untagged`); the library
+admin pages (`/admin/users`, `/admin/groups`, `/admin/tags`, `/admin/scans`, `/admin/scans/:id`) also need
+`adminGuard`. `/upload` is the upload page.
+Library filters live in the URL query (`q`, `type`, `from`, `to`, `tags`, `tagMode`, `owner`, `untagged`); the library
 reloads from the first page when they change and pages on with the keyset `nextCursor`.
 
 ## Core Non-Negotiables
@@ -110,14 +115,17 @@ reloads from the first page when they change and pages on with the keyset `nextC
 ### Styling
 - Bootstrap utility classes first; component `.css` only for what Bootstrap can't do. Use Bootstrap variables
   (`var(--bs-…)`, `bg-body-tertiary`), not hard-coded colours.
-- Bootstrap CSS and JS are loaded from `angular.json` (`styles`/`scripts`); `src/styles.css` only imports the icons.
+- Bootstrap CSS and JS are loaded from `angular.json` (`styles`/`scripts`); `src/styles.css` (icons, font, shapes) and `src/themes.css` (colours) load after it.
   Modals and dropdowns use `data-bs-toggle`; the navbar collapse is signal-driven so it closes on navigation.
 - Keep the layout usable at phone width.
-- **Light and dark themes** (`ThemeService` sets `data-bs-theme` on `<html>`; `public/theme-init.js`, loaded by
-  `index.html`, applies the saved choice before boot). Everything must work in both. Never use classes with fixed
+- **Palettes and brightness** (`ThemeService` sets `data-palette` and `data-bs-theme` on `<html>`;
+  `public/theme-init.js`, loaded by `index.html`, applies both before boot). Palettes are Sunset (default), Ocean and
+  Meadow, defined in `src/themes.css`; shapes, font (self-hosted Nunito) and shared looks are in `src/styles.css`. To
+  add a palette: a light and a dark block plus a swatch in `themes.css`, then `Palette`, `theme-init.js` and the menu
+  in `app.ts`. Everything must work in every palette, light and dark, with WCAG AA text contrast. Never use classes with fixed
   light colours (`text-bg-light`, `btn-light`, `bg-light`, `bg-white`, `text-dark`); use `bg-body-tertiary text-body`,
   `btn-outline-secondary` and the other `--bs-body-*` tokens. Theme-dependent component CSS goes under
-  `:host-context([data-bs-theme='dark'])`, not `prefers-color-scheme`. Check visual changes in both themes.
+  `:host-context([data-bs-theme='dark'])`, not `prefers-color-scheme`. Check visual changes in all palettes, light and dark.
 
 ## Coding Conventions
 - Prettier (`.prettierrc`): 100-char lines, single quotes, 2-space indent, LF line endings (`.gitattributes`,
@@ -167,9 +175,12 @@ Stop every process you started (by PID) afterwards. Never touch a server you did
 - `git config core.autocrlf` is `true` locally; `.gitattributes` forces LF, so ignore any leftover CRLF warnings.
 
 ## Known Gaps
-- Videos, admin backfill scans, trash and the timeline scrubber come in later phases. The grid uses square cells
+- Trash and the timeline scrubber come in a later phase. Videos play from `playbackUrl` in a plain `<video>`
+  (the original, or the server's H.264 copy). Browser scans pick folders with `<input webkitdirectory>`; in
+  headless Edge, `DOM.setFileInputFiles` needs the folder path, not the files. The grid uses square cells
   (no justified layout yet) and the viewer is an overlay without its own URL.
 - Checked in headless Edge against a throwaway backend with MinIO (light and dark, 1280px and 390px): login,
-  upload (including duplicates), library, viewer with tagging, bulk tagging, tag sharing, admin users/groups.
+  upload (including duplicates), library, viewer with tagging, bulk tagging, tag sharing, admin users/groups,
+  server and browser scans with import, video playback (HEVC via the H.264 copy).
   Uploading in the browser uses `DOM.setFileInputFiles` over the DevTools protocol. Profile is covered by its
   inherited behaviour only.

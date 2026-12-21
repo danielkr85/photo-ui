@@ -1,3 +1,4 @@
+import { Scan, ScanItem } from '../models/scan.model';
 import { MediaDetail, MediaSummary } from '../models/media.model';
 import { Tag } from '../models/tag.model';
 import { Group } from '../models/group.model';
@@ -96,6 +97,8 @@ export function mediaDetail(id: string, overrides: Partial<MediaDetail> = {}): M
     focalLength: 5.1,
     latitude: null,
     longitude: null,
+    videoCodec: null,
+    audioCodec: null,
     title: null,
     description: null,
     processingError: null,
@@ -103,8 +106,48 @@ export function mediaDetail(id: string, overrides: Partial<MediaDetail> = {}): M
     thumbUrl: `https://bucket.example/derivatives/${id}/thumb.webp?sig=1`,
     previewUrl: `https://bucket.example/derivatives/${id}/preview.webp?sig=1`,
     originalUrl: `https://bucket.example/originals/${id}.jpg?sig=1`,
+    playbackUrl: null,
     urlsExpireAt: '2026-12-19T15:44:00Z',
     createdAt: '2026-12-19T14:44:00Z',
+    ...overrides,
+  };
+}
+
+export function scan(id: number, overrides: Partial<Scan> = {}): Scan {
+  return {
+    id,
+    source: 'LOCAL',
+    root: '/import/old-laptop',
+    bucket: null,
+    prefix: null,
+    status: 'COMPLETED',
+    targetOwner: { id: 2, displayName: 'Alice' },
+    filesFound: 4,
+    filesProcessed: 4,
+    classifications: { NEW: 2, IN_LIBRARY: 1, DUPLICATE_IN_SCAN: 1, UNSUPPORTED: 0, ERROR: 0 },
+    newBytes: 2_000_000,
+    imports: { queued: 0, imported: 0, failed: 0 },
+    error: null,
+    startedAt: '2026-12-19T14:00:00Z',
+    finishedAt: '2026-12-19T14:01:00Z',
+    ...overrides,
+  };
+}
+
+export function scanItem(id: number, path: string, overrides: Partial<ScanItem> = {}): ScanItem {
+  return {
+    id,
+    path,
+    sizeBytes: 11,
+    lastModified: '2020-02-02T02:02:02Z',
+    sha256: 'b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9',
+    classification: 'NEW',
+    matchedMediaId: null,
+    matchedItemId: null,
+    matchedPath: null,
+    importStatus: 'NONE',
+    importedMediaId: null,
+    error: null,
     ...overrides,
   };
 }

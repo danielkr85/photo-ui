@@ -21,8 +21,8 @@ export interface UploadCompleteRequest {
   parts: { partNumber: number; etag: string }[];
 }
 
-/** File extensions the server accepts (photos only for now). */
-export const ACCEPTED_EXTENSIONS = [
+/** Photo file extensions the server accepts. */
+export const PHOTO_EXTENSIONS = [
   '.jpg',
   '.jpeg',
   '.png',
@@ -34,3 +34,15 @@ export const ACCEPTED_EXTENSIONS = [
   '.tiff',
   '.bmp',
 ];
+
+/** Video file extensions the server accepts. */
+export const VIDEO_EXTENSIONS = ['.mp4', '.m4v', '.mov', '.3gp', '.avi', '.mkv', '.webm'];
+
+/** Every extension the server accepts (mirrors photo-service MediaFormats). */
+export const ACCEPTED_EXTENSIONS = [...PHOTO_EXTENSIONS, ...VIDEO_EXTENSIONS];
+
+/** Whether the server accepts a file of this name. */
+export function isAcceptedFile(name: string): boolean {
+  const lower = name.toLowerCase();
+  return ACCEPTED_EXTENSIONS.some((ext) => lower.endsWith(ext));
+}

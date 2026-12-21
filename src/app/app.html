@@ -1,5 +1,5 @@
 @if (auth.user(); as user) {
-  <nav class="navbar navbar-expand-lg bg-body-tertiary border-bottom">
+  <nav class="navbar navbar-expand-lg app-navbar">
     <div class="container">
       <a class="navbar-brand" routerLink="/" (click)="menuOpen.set(false)"
         ><i class="bi bi-images me-2" aria-hidden="true"></i>Photos</a
@@ -54,10 +54,34 @@
               aria-label="Theme"
               title="Theme"
             >
-              <i class="bi" [class]="themeIcon()"></i>
+              <i class="bi bi-palette" aria-hidden="true"></i>
               <span class="d-lg-none ms-2">Theme</span>
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
+              <li><h6 class="dropdown-header">Colours</h6></li>
+              @for (option of paletteOptions; track option.value) {
+                <li>
+                  <button
+                    type="button"
+                    class="dropdown-item d-flex align-items-center gap-2"
+                    [class.active]="themes.palette() === option.value"
+                    [attr.aria-pressed]="themes.palette() === option.value"
+                    (click)="themes.setPalette(option.value)"
+                  >
+                    <span
+                      class="swatch"
+                      [class]="'swatch-' + option.value"
+                      aria-hidden="true"
+                    ></span
+                    >{{ option.label }}
+                    @if (themes.palette() === option.value) {
+                      <i class="bi bi-check2 ms-auto"></i>
+                    }
+                  </button>
+                </li>
+              }
+              <li><hr class="dropdown-divider" /></li>
+              <li><h6 class="dropdown-header">Brightness</h6></li>
               @for (option of themeOptions; track option.value) {
                 <li>
                   <button
@@ -108,6 +132,11 @@
                 <li>
                   <a class="dropdown-item" routerLink="/admin/tags" (click)="menuOpen.set(false)"
                     >Tags and sharing</a
+                  >
+                </li>
+                <li>
+                  <a class="dropdown-item" routerLink="/admin/scans" (click)="menuOpen.set(false)"
+                    >Scans and import</a
                   >
                 </li>
               }
