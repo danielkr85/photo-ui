@@ -1,0 +1,111 @@
+<div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+  <h2 class="h3 mb-0 me-auto">Processing jobs</h2>
+  <button
+    type="button"
+    class="btn btn-outline-secondary btn-sm"
+    [disabled]="loading()"
+    (click)="load(page()?.page ?? 0)"
+  >
+    <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+  </button>
+  @if (status() === 'FAILED' && page()?.totalItems) {
+    <button type="button" class="btn btn-primary btn-sm" [disabled]="busy()" (click)="retryAll()">
+      Retry all
+    </button>
+  }
+</div>
+<p class="text-muted small mb-3">
+  Every upload and import is processed in the background: reading its details and making previews.
+  Files that fail stay in the library; only their preview is missing.
+</p>
+
+@if (message()) {
+  <div class="alert alert-success py-2" role="status">{{ message() }}</div>
+}
+@if (error()) {
+  <div class="alert alert-danger" role="alert">{{ error() }}</div>
+}
+
+<ul class="nav nav-tabs mb-3">
+  @for (tab of tabs; track tab.status) {
+    <li class="nav-item">
+      <button
+        type="button"
+        class="nav-link"
+        [class.active]="status() === tab.status"
+        [attr.aria-current]="status() === tab.status ? 'true' : null"
+        (click)="show(tab.status)"
+      >
+        {{ tab.label }}
+        @if (page(); as p) {
+          <span class="small">{{ p.counts[tab.status] ?? 0 }}</span>
+        }
+      </button>
+    </li>
+  }
+</ul>
+
+@if (page(); as p) {
+  @if (p.items.length === 0) {
+    <p class="text-muted">
+      {{ status() === 'FAILED' ? 'Nothing has failed.' : 'Nothing here right now.' }}
+    </p>
+  } @else {
+    <ul class="list-group mb-3">
+      @for (job of p.items; track job.id) {
+        <li class="list-group-item d-flex flex-wrap align-items-start gap-2">
+          <div class="flex-grow-1 text-break">
+            <strong>{{ job.originalFilename }}</strong>
+            <div class="small text-body-secondary">
+              {{ job.ownerName }} · {{ job.kind === 'IMPORT' ? 'Import' : 'Processing' }} ·
+              {{ job.attempts }} {{ job.attempts === 1 ? 'attempt' : 'attempts' }} ·
+              {{ formatDateTime(job.updatedAt) }}
+              @if (job.status === 'PENDING' && job.attempts > 0) {
+                · next try {{ formatDateTime(job.runAfter) }}
+              }
+            </div>
+            @if (job.error) {
+              <div class="small text-danger-emphasis">{{ job.error }}</div>
+            }
+          </div>
+          @if (job.status === 'FAILED') {
+            <button
+              type="button"
+              class="btn btn-outline-primary btn-sm"
+              [disabled]="busy()"
+              [attr.aria-label]="'Retry ' + job.originalFilename"
+              (click)="retry(job)"
+            >
+              Retry
+            </button>
+          }
+        </li>
+      }
+    </ul>
+    @if (p.totalPages > 1) {
+      <div class="d-flex align-items-center gap-2">
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-sm"
+          [disabled]="p.page === 0 || loading()"
+          (click)="load(p.page - 1)"
+        >
+          Previous
+        </button>
+        <span class="small">Page {{ p.page + 1 }} of {{ p.totalPages }}</span>
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-sm"
+          [disabled]="p.page + 1 >= p.totalPages || loading()"
+          (click)="load(p.page + 1)"
+        >
+          Next
+        </button>
+      </div>
+    }
+  }
+} @else if (loading()) {
+  <div class="spinner-border text-secondary" role="status">
+    <span class="visually-hidden">Loading…</span>
+  </div>
+}

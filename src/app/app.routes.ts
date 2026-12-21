@@ -15,6 +15,10 @@ const appRoutes: Routes = [
       import('./components/upload/upload.component').then((m) => m.UploadComponent),
   },
   {
+    path: 'trash',
+    loadComponent: () => import('./components/trash/trash.component').then((m) => m.TrashComponent),
+  },
+  {
     path: 'profile',
     loadComponent: () =>
       import('./components/profile/profile.component').then((m) => m.ProfileComponent),
@@ -44,6 +48,20 @@ const appRoutes: Routes = [
     canActivate: [adminGuard],
     loadComponent: () =>
       import('./components/admin-scan/admin-scan.component').then((m) => m.AdminScanComponent),
+  },
+  {
+    path: 'admin/jobs',
+    canActivate: [adminGuard],
+    loadComponent: () =>
+      import('./components/admin-jobs/admin-jobs.component').then((m) => m.AdminJobsComponent),
+  },
+  {
+    path: 'admin/similar',
+    canActivate: [adminGuard],
+    loadComponent: () =>
+      import('./components/admin-similar/admin-similar.component').then(
+        (m) => m.AdminSimilarComponent,
+      ),
   },
   {
     path: 'admin/tags',

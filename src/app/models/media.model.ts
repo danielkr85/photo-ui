@@ -28,6 +28,8 @@ export interface MediaSummary {
   ownerId: number;
   mine: boolean;
   thumbUrl: string | null;
+  /** Trashed items only: when they are removed for good. */
+  purgeAt: string | null;
 }
 
 export interface MediaPage {
@@ -43,8 +45,12 @@ export interface MediaDetail {
   status: MediaStatus;
   owner: { id: number; displayName: string };
   mine: boolean;
-  /** True for the owner only: only the owner changes tags and metadata. */
+  /** True for the owner only (and never in the trash): only the owner changes tags and metadata. */
   canEdit: boolean;
+  /** Owner or admin: may move it to the trash and restore it. */
+  canTrash: boolean;
+  deletedAt: string | null;
+  purgeAt: string | null;
   originalFilename: string;
   sizeBytes: number;
   mimeType: string;
@@ -91,6 +97,44 @@ export interface MediaFilter {
   /** 'me', 'others' or a user id. */
   owner?: string;
   untagged?: boolean;
+  /** Exact camera model (see MediaFacets). */
+  camera?: string;
+  hasLocation?: boolean;
+  /** List the trash instead of the library. */
+  trash?: boolean;
+}
+
+/** One month with items ('yyyy-MM'). `cursor` lists from that month's newest item on. */
+export interface TimelineMonth {
+  month: string;
+  count: number;
+  cursor: string;
+}
+
+/** Values to offer in the filters, limited to what the user can see. */
+export interface MediaFacets {
+  cameras: string[];
+}
+
+/** Photos that look alike, largest picture first (photo-service SimilarPhotosDto). */
+export interface SimilarPhotos {
+  /** May be more than `groups` holds. */
+  totalGroups: number;
+  groups: { photos: SimilarPhoto[] }[];
+}
+
+export interface SimilarPhoto {
+  id: string;
+  originalFilename: string;
+  title: string | null;
+  sizeBytes: number;
+  mimeType: string;
+  width: number | null;
+  height: number | null;
+  takenAt: string;
+  ownerId: number;
+  ownerName: string;
+  thumbUrl: string | null;
 }
 
 /**

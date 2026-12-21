@@ -222,7 +222,9 @@ export class UploadQueueService {
       if (err instanceof HttpErrorResponse && err.status === 409 && isApiError(err.error)) {
         this.patch(item.id, {
           state: 'duplicate',
-          message: 'Already in the library',
+          message: /trash/.test(err.error.message ?? '')
+            ? 'In the trash: restore it there'
+            : 'Already in the library',
           mediaId: err.error.existingMediaId ?? null,
         });
         return;

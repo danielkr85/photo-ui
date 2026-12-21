@@ -124,3 +124,9 @@
     transform: none;
   }
 }
+
+.timeline-menu {
+  max-height: 60vh;
+  min-width: 13rem;
+  overflow-y: auto;
+}

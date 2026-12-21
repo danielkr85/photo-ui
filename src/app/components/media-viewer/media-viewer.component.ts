@@ -22,8 +22,11 @@ import {
   MediaUpdateRequest,
 } from '../../models/media.model';
 import { Tag, TAG_NAME_MAX_LENGTH } from '../../models/tag.model';
-import { MediaService } from '../../services/media.service';
+import { User } from '../../models/user.model';
+import { AuthService } from '../../services/auth.service';
+import { AdminMediaService, MediaService } from '../../services/media.service';
 import { TagService } from '../../services/tag.service';
+import { AdminUserService } from '../../services/user.service';
 import { applyServerErrors, serverError } from '../../shared/form-errors';
 import { tagColorClass } from '../../shared/tag-color';
 import {
@@ -50,6 +53,9 @@ type Load =
 export class MediaViewerComponent implements OnInit {
   protected readonly tagColorClass = tagColorClass;
   private readonly mediaService = inject(MediaService);
+  private readonly adminMediaService = inject(AdminMediaService);
+  private readonly adminUserService = inject(AdminUserService);
+  protected readonly auth = inject(AuthService);
   private readonly tagService = inject(TagService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -65,6 +71,8 @@ export class MediaViewerComponent implements OnInit {
   /** After the owner saved a change, so the grid can update. */
   readonly changed = output<MediaDetail>();
   readonly tagCreated = output<Tag>();
+  /** The item was moved to the trash. */
+  readonly trashed = output<MediaDetail>();
 
   readonly serverError = serverError;
   readonly formatBytes = formatBytes;
@@ -85,6 +93,11 @@ export class MediaViewerComponent implements OnInit {
   readonly tagSaving = signal(false);
   readonly newTag = signal('');
   readonly imageLoaded = signal(false);
+  readonly trashing = signal(false);
+  readonly actionError = signal<string | null>(null);
+  /** Users to choose a new owner from (admins); null until asked for. */
+  readonly ownerChoices = signal<User[] | null>(null);
+  readonly ownerSaving = signal(false);
 
   /** Tags not on the item yet, for the picker's suggestions. */
   readonly availableTags = computed(() => {
@@ -147,6 +160,8 @@ export class MediaViewerComponent implements OnInit {
         this.editing.set(false);
         this.tagError.set(null);
         this.newTag.set('');
+        this.actionError.set(null);
+        this.ownerChoices.set(null);
       });
   }
 
@@ -250,6 +265,51 @@ export class MediaViewerComponent implements OnInit {
 
   sharedWith(tag: Tag): string {
     return tag.sharedWith.map((g) => g.name).join(', ');
+  }
+
+  /** No confirmation: the library offers to undo it, and the trash keeps it for weeks. */
+  moveToTrash(media: MediaDetail): void {
+    this.trashing.set(true);
+    this.actionError.set(null);
+    this.mediaService.trash([media.id]).subscribe({
+      next: () => {
+        this.trashing.set(false);
+        this.trashed.emit(media);
+      },
+      error: (err) => {
+        this.actionError.set(apiErrorMessage(err, 'Failed to delete this item.'));
+        this.trashing.set(false);
+      },
+    });
+  }
+
+  chooseOwner(): void {
+    this.actionError.set(null);
+    this.adminUserService.getUsers().subscribe({
+      next: (users) => this.ownerChoices.set(users),
+      error: (err) => this.actionError.set(apiErrorMessage(err, 'Failed to load the users.')),
+    });
+  }
+
+  setOwner(media: MediaDetail, ownerId: number): void {
+    if (ownerId === media.owner.id) {
+      this.ownerChoices.set(null);
+      return;
+    }
+    this.ownerSaving.set(true);
+    this.actionError.set(null);
+    this.adminMediaService.setOwner(media.id, ownerId).subscribe({
+      next: (updated) => {
+        this.loaded(updated);
+        this.editing.set(false);
+        this.ownerChoices.set(null);
+        this.ownerSaving.set(false);
+      },
+      error: (err) => {
+        this.actionError.set(apiErrorMessage(err, 'Failed to change the owner.'));
+        this.ownerSaving.set(false);
+      },
+    });
   }
 
   private saveTags(media: MediaDetail, tagIds: number[]): void {

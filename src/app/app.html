@@ -118,6 +118,9 @@
                   >Profile</a
                 >
               </li>
+              <li>
+                <a class="dropdown-item" routerLink="/trash" (click)="menuOpen.set(false)">Trash</a>
+              </li>
               @if (auth.isAdmin()) {
                 <li>
                   <a class="dropdown-item" routerLink="/admin/users" (click)="menuOpen.set(false)"
@@ -137,6 +140,16 @@
                 <li>
                   <a class="dropdown-item" routerLink="/admin/scans" (click)="menuOpen.set(false)"
                     >Scans and import</a
+                  >
+                </li>
+                <li>
+                  <a class="dropdown-item" routerLink="/admin/similar" (click)="menuOpen.set(false)"
+                    >Similar photos</a
+                  >
+                </li>
+                <li>
+                  <a class="dropdown-item" routerLink="/admin/jobs" (click)="menuOpen.set(false)"
+                    >Processing jobs</a
                   >
                 </li>
               }

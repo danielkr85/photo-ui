@@ -5,10 +5,13 @@ import { environment } from '../../environments/environment';
 import {
   BulkTagsRequest,
   MediaDetail,
+  MediaFacets,
   MediaFilter,
   MediaPage,
   MediaTagsRequest,
   MediaUpdateRequest,
+  SimilarPhotos,
+  TimelineMonth,
 } from '../models/media.model';
 
 /** The library. The server applies the visibility rules; changes are owner-only (403 otherwise). */
@@ -23,28 +26,18 @@ export class MediaService {
     if (cursor) {
       params = params.set('cursor', cursor);
     }
-    if (filter.q?.trim()) {
-      params = params.set('q', filter.q.trim());
-    }
-    if (filter.type) {
-      params = params.set('type', filter.type);
-    }
-    if (filter.from) {
-      params = params.set('from', filter.from);
-    }
-    if (filter.to) {
-      params = params.set('to', filter.to);
-    }
-    if (filter.tags?.length) {
-      params = params.set('tags', filter.tags.join(',')).set('tagMode', filter.tagMode ?? 'any');
-    }
-    if (filter.owner) {
-      params = params.set('owner', filter.owner);
-    }
-    if (filter.untagged) {
-      params = params.set('untagged', true);
-    }
-    return this.http.get<MediaPage>(this.baseUrl, { params });
+    return this.http.get<MediaPage>(this.baseUrl, { params: withFilter(params, filter) });
+  }
+
+  /** Items per month for the same filters, newest month first. */
+  getTimeline(filter: MediaFilter): Observable<TimelineMonth[]> {
+    return this.http.get<TimelineMonth[]>(`${this.baseUrl}/timeline`, {
+      params: withFilter(new HttpParams(), filter),
+    });
+  }
+
+  getFacets(): Observable<MediaFacets> {
+    return this.http.get<MediaFacets>(`${this.baseUrl}/facets`);
   }
 
   /** 404 if it doesn't exist or isn't visible to the caller. */
@@ -66,4 +59,66 @@ export class MediaService {
   bulkTags(request: BulkTagsRequest): Observable<{ updated: number }> {
     return this.http.post<{ updated: number }>(`${this.baseUrl}/bulk/tags`, request);
   }
+
+  /** Owner or admin; all-or-nothing. The server removes trashed items for good after a while. */
+  trash(mediaIds: string[]): Observable<{ updated: number }> {
+    return this.http.post<{ updated: number }>(`${this.baseUrl}/bulk/trash`, { mediaIds });
+  }
+
+  /** Owner or admin; all-or-nothing. */
+  restore(mediaIds: string[]): Observable<{ updated: number }> {
+    return this.http.post<{ updated: number }>(`${this.baseUrl}/bulk/restore`, { mediaIds });
+  }
+}
+
+/** Library-wide administration, ADMIN only (others get 403). */
+@Injectable({ providedIn: 'root' })
+export class AdminMediaService {
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = `${environment.apiUrl}/admin/media`;
+
+  /** Gives the item, with its tags, to another user. */
+  setOwner(id: string, ownerId: number): Observable<MediaDetail> {
+    return this.http.put<MediaDetail>(`${this.baseUrl}/${id}/owner`, { ownerId });
+  }
+
+  /** Photos that look alike; `distance` 0 (near-identical) to 10 (loose). */
+  getSimilar(distance: number): Observable<SimilarPhotos> {
+    return this.http.get<SimilarPhotos>(`${this.baseUrl}/similar`, { params: { distance } });
+  }
+}
+
+/** Adds the non-empty filters to a request. */
+function withFilter(params: HttpParams, filter: MediaFilter): HttpParams {
+  if (filter.q?.trim()) {
+    params = params.set('q', filter.q.trim());
+  }
+  if (filter.type) {
+    params = params.set('type', filter.type);
+  }
+  if (filter.from) {
+    params = params.set('from', filter.from);
+  }
+  if (filter.to) {
+    params = params.set('to', filter.to);
+  }
+  if (filter.tags?.length) {
+    params = params.set('tags', filter.tags.join(',')).set('tagMode', filter.tagMode ?? 'any');
+  }
+  if (filter.owner) {
+    params = params.set('owner', filter.owner);
+  }
+  if (filter.untagged) {
+    params = params.set('untagged', true);
+  }
+  if (filter.camera) {
+    params = params.set('camera', filter.camera);
+  }
+  if (filter.hasLocation) {
+    params = params.set('hasLocation', true);
+  }
+  if (filter.trash) {
+    params = params.set('trash', true);
+  }
+  return params;
 }

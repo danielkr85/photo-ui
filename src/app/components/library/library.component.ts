@@ -14,14 +14,20 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { forkJoin, Subscription } from 'rxjs';
 import { apiErrorMessage } from '../../models/api-error.model';
-import { MediaDetail, MediaFilter, MediaSummary, PENDING_STATUSES } from '../../models/media.model';
+import {
+  MediaDetail,
+  MediaFilter,
+  MediaSummary,
+  PENDING_STATUSES,
+  TimelineMonth,
+} from '../../models/media.model';
 import { Tag } from '../../models/tag.model';
 import { AuthService } from '../../services/auth.service';
 import { MediaService } from '../../services/media.service';
 import { TagService } from '../../services/tag.service';
 import { UploadQueueService } from '../../services/upload-queue.service';
 import { isIsoDate } from '../../shared/dates';
-import { formatDay, localDayKey, formatDuration } from '../../shared/format';
+import { formatDay, formatDuration, formatMonth, localDayKey } from '../../shared/format';
 import { MediaViewerComponent } from '../media-viewer/media-viewer.component';
 
 const PAGE_SIZE = 60;
@@ -45,6 +51,8 @@ export function filterFromParams(params: ParamMap): MediaFilter {
     tagMode: params.get('tagMode') === 'all' ? 'all' : 'any',
     owner: owner === 'me' || owner === 'others' ? owner : undefined,
     untagged: params.get('untagged') === 'true' || undefined,
+    camera: params.get('camera') || undefined,
+    hasLocation: params.get('hasLocation') === 'true' || undefined,
   };
 }
 
@@ -58,6 +66,8 @@ function filterToParams(f: MediaFilter): Record<string, string | null> {
     tagMode: f.tags?.length && f.tagMode === 'all' ? 'all' : null,
     owner: f.owner || null,
     untagged: f.untagged ? 'true' : null,
+    camera: f.camera || null,
+    hasLocation: f.hasLocation ? 'true' : null,
   };
 }
 
@@ -100,7 +110,37 @@ export class LibraryComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly loaded = signal(false);
   readonly tags = signal<Tag[]>([]);
+  readonly cameras = signal<string[]>([]);
+  /** Also offers the camera from the URL, so the select shows it before (or without) the facets. */
+  readonly cameraOptions = computed(() => {
+    const current = this.filter().camera;
+    return current && !this.cameras().includes(current)
+      ? [current, ...this.cameras()]
+      : this.cameras();
+  });
   readonly showFilters = signal(false);
+
+  // Jumping to a month
+  /** Months with items for the current filters; null until the menu is opened. */
+  readonly timeline = signal<TimelineMonth[] | null>(null);
+  readonly timelineError = signal(false);
+  readonly years = computed(() => {
+    const years: { year: string; months: TimelineMonth[] }[] = [];
+    for (const month of this.timeline() ?? []) {
+      const year = month.month.slice(0, 4);
+      if (years.at(-1)?.year !== year) {
+        years.push({ year, months: [] });
+      }
+      years.at(-1)!.months.push(month);
+    }
+    return years;
+  });
+  /** The month the list starts at, or null when it starts at the newest item. */
+  readonly startMonth = signal<TimelineMonth | null>(null);
+  readonly formatMonth = formatMonth;
+
+  /** What was just moved to the trash, to undo it. */
+  readonly trashed = signal<string[]>([]);
   /** Uploads finished since this list was loaded. */
   readonly newUploads = signal(0);
 
@@ -176,6 +216,10 @@ export class LibraryComponent implements OnInit {
       next: (tags) => this.tags.set(tags),
       error: () => {}, // filters and pickers just show no tags; the grid reports its own errors
     });
+    this.mediaService.getFacets().subscribe({
+      next: ({ cameras }) => this.cameras.set(cameras),
+      error: () => {}, // the camera filter just offers nothing
+    });
     const timer = setInterval(() => this.refreshProcessing(), PROCESSING_POLL_MS);
     this.destroyRef.onDestroy(() => clearInterval(timer));
   }
@@ -203,6 +247,24 @@ export class LibraryComponent implements OnInit {
     this.reload(this.filter());
   }
 
+  /** Loaded when the menu opens, so it always fits the current filters. */
+  loadTimeline(): void {
+    this.timeline.set(null);
+    this.timelineError.set(false);
+    this.mediaService
+      .getTimeline(this.filter())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (months) => this.timeline.set(months),
+        error: () => this.timelineError.set(true),
+      });
+  }
+
+  jumpTo(month: TimelineMonth): void {
+    this.reload(this.filter(), month);
+    window.scrollTo({ top: 0 });
+  }
+
   retry(): void {
     this.error.set(null);
     if (this.items().length) {
@@ -218,6 +280,55 @@ export class LibraryComponent implements OnInit {
       return;
     }
     this.fetch(this.filter(), cursor);
+  }
+
+  // --- trash ---
+
+  /** From the viewer: shows the next item, or the previous one at the end. */
+  onTrashed(media: MediaDetail): void {
+    const index = this.viewIndex();
+    const neighbour = this.items()[index + 1] ?? this.items()[index - 1] ?? null;
+    this.viewing.set(neighbour?.id ?? null);
+    this.removeTrashed([media.id]);
+  }
+
+  trashSelected(): void {
+    const ids = [...this.selected()];
+    this.bulkSaving.set(true);
+    this.bulkMessage.set(null);
+    this.mediaService.trash(ids).subscribe({
+      next: () => {
+        this.bulkSaving.set(false);
+        this.stopSelecting();
+        this.removeTrashed(ids);
+      },
+      error: (err) => {
+        this.bulkMessage.set({
+          kind: 'danger',
+          text: apiErrorMessage(err, 'Failed to delete the items. Nothing was changed.'),
+        });
+        this.bulkSaving.set(false);
+      },
+    });
+  }
+
+  undoTrash(): void {
+    this.mediaService.restore(this.trashed()).subscribe({
+      next: () => {
+        this.trashed.set([]);
+        this.refresh();
+      },
+      error: (err) => this.error.set(apiErrorMessage(err, 'Failed to restore the items.')),
+    });
+  }
+
+  private removeTrashed(ids: string[]): void {
+    const gone = new Set(ids);
+    this.items.update((items) => items.filter((i) => !gone.has(i.id)));
+    this.trashed.set(ids);
+    if (this.items().length === 0) {
+      this.loadMore();
+    }
   }
 
   // --- viewer ---
@@ -248,6 +359,8 @@ export class LibraryComponent implements OnInit {
               ...i,
               title: detail.title,
               takenAt: detail.takenAt,
+              ownerId: detail.owner.id,
+              mine: detail.mine,
               status: detail.status,
               thumbUrl: detail.thumbUrl,
               width: detail.width,
@@ -338,13 +451,14 @@ export class LibraryComponent implements OnInit {
       });
   }
 
-  private reload(filter: MediaFilter): void {
+  private reload(filter: MediaFilter, from: TimelineMonth | null = null): void {
+    this.startMonth.set(from);
     this.items.set([]);
     this.nextCursor.set(null);
     this.loaded.set(false);
     this.newUploads.set(0);
     this.selected.set(new Set());
-    this.fetch(filter, null);
+    this.fetch(filter, from?.cursor ?? null);
   }
 
   private fetch(filter: MediaFilter, cursor: string | null): void {
@@ -356,7 +470,7 @@ export class LibraryComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {
-          this.items.update((items) => (cursor ? [...items, ...page.items] : page.items));
+          this.items.update((items) => [...items, ...page.items]); // reload() empties the list
           this.nextCursor.set(page.nextCursor);
           this.loading.set(false);
           this.loaded.set(true);

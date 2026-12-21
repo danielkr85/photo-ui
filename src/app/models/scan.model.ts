@@ -66,6 +66,8 @@ export interface ScanItem {
   sha256: string | null;
   classification: ScanClassification;
   matchedMediaId: string | null;
+  /** The library copy is in the trash: the file here may be the last one that stays. */
+  matchedInTrash: boolean;
   matchedItemId: number | null;
   matchedPath: string | null;
   importStatus: ImportStatus;

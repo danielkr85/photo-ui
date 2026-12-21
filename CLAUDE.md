@@ -42,10 +42,12 @@ src/app/
 ├── components/<name>/   one folder per component: .ts + .html (+ .css only if it has styles, + .spec.ts)
 │                        library (home: grid, filters, bulk tags), media-viewer (overlay used by library),
 │                        upload, login, profile, admin-users, admin-groups, admin-tags,
-│                        admin-scans (list + start form), admin-scan (one scan's report and imports)
+│                        admin-scans (list + start form), admin-scan (one scan's report and imports),
+│                        trash, admin-jobs (failed processing), admin-similar (near-duplicates)
 ├── services/            all HTTP calls; one service per backend resource (AdminUserService in user.service.ts,
 │                        AdminGroupService in group.service.ts, TagService + AdminTagService in tag.service.ts,
-│                        MediaService, UploadService, AdminScanService in scan.service.ts), plus ThemeService,
+│                        MediaService + AdminMediaService in media.service.ts, UploadService, AdminJobService in
+│                        job.service.ts, AdminScanService in scan.service.ts), plus ThemeService,
 │                        UploadQueueService (root-scoped upload queue: hash → start → parts to S3 → complete;
 │                        also uploads browser-scan items via the scan; cleared on sign-out) and
 │                        BrowserScanService (hashes a picked folder for a BROWSER scan, keeps its files for
@@ -58,10 +60,11 @@ src/app/
 └── testing/             fixtures for specs (auth-fixtures.ts, api-fixtures.ts)
 ```
 Routes (`app.routes.ts`) are lazy `loadComponent`s. Everything except `/login` sits under the `authGuard` parent;
-admin pages (`/admin/users`, `/admin/groups`, `/admin/tags`, `/admin/scans`, `/admin/scans/:id`) also need
-`adminGuard`. `/upload` is the upload page.
-Library filters live in the URL query (`q`, `type`, `from`, `to`, `tags`, `tagMode`, `owner`, `untagged`); the library
-reloads from the first page when they change and pages on with the keyset `nextCursor`.
+admin pages (`/admin/users`, `/admin/groups`, `/admin/tags`, `/admin/scans`, `/admin/scans/:id`, `/admin/jobs`,
+`/admin/similar`) also need `adminGuard`. `/upload` is the upload page, `/trash` the trash.
+Library filters live in the URL query (`q`, `type`, `from`, `to`, `tags`, `tagMode`, `owner`, `untagged`, `camera`,
+`hasLocation`); the library reloads from the first page when they change and pages on with the keyset `nextCursor`.
+"Jump to" loads `/media/timeline` when opened and restarts the list from the chosen month's cursor (not in the URL).
 
 ## Core Non-Negotiables
 
@@ -100,6 +103,7 @@ reloads from the first page when they change and pages on with the keyset `nextC
 ### Sharing model (mirror the backend; the server enforces it anyway)
 - A user sees: their own items, everything if ADMIN, and items carrying a tag granted to one of their groups.
 - Only an item's owner edits its tags and metadata. Hide or disable those controls for everyone else.
+- The owner and admins delete (`canTrash`). Deleting only moves to the trash, so it asks no confirmation and offers Undo.
 - Admins manage users, groups (members replaced as a whole), and tag → group grants.
 
 ### Errors and UX
@@ -175,7 +179,7 @@ Stop every process you started (by PID) afterwards. Never touch a server you did
 - `git config core.autocrlf` is `true` locally; `.gitattributes` forces LF, so ignore any leftover CRLF warnings.
 
 ## Known Gaps
-- Trash and the timeline scrubber come in a later phase. Videos play from `playbackUrl` in a plain `<video>`
+- The timeline is a month menu, not a scrubber. Videos play from `playbackUrl` in a plain `<video>`
   (the original, or the server's H.264 copy). Browser scans pick folders with `<input webkitdirectory>`; in
   headless Edge, `DOM.setFileInputFiles` needs the folder path, not the files. The grid uses square cells
   (no justified layout yet) and the viewer is an overlay without its own URL.

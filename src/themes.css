@@ -364,6 +364,7 @@
 
 .dropdown-menu {
   --bs-dropdown-bg: var(--app-surface);
+  --bs-dropdown-header-color: var(--bs-secondary-color);
   --bs-dropdown-link-hover-bg: var(--bs-primary-bg-subtle);
   --bs-dropdown-link-active-bg: var(--bs-primary);
   --bs-dropdown-link-active-color: var(--app-on-primary);

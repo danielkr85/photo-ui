@@ -1,0 +1,17 @@
+.group {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 1rem;
+}
+
+.group img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-secondary-bg);
+}
+
+.trashed img {
+  opacity: 0.35;
+}

@@ -328,6 +328,11 @@
                       >{{ label }}</span
                     >
                   }
+                  @if (item.matchedInTrash) {
+                    <div class="text-warning-emphasis">
+                      The library copy is in the trash. Restore it before deleting this file.
+                    </div>
+                  }
                   @if (item.matchedPath) {
                     <div class="text-muted text-break">Same as {{ item.matchedPath }}</div>
                   }

@@ -35,11 +35,14 @@ export const PHOTO_EXTENSIONS = [
   '.bmp',
 ];
 
+/** Camera RAW files, shown through the preview the camera embedded. */
+export const RAW_EXTENSIONS = ['.dng', '.cr2', '.cr3', '.nef', '.arw', '.raf', '.orf', '.rw2'];
+
 /** Video file extensions the server accepts. */
 export const VIDEO_EXTENSIONS = ['.mp4', '.m4v', '.mov', '.3gp', '.avi', '.mkv', '.webm'];
 
 /** Every extension the server accepts (mirrors photo-service MediaFormats). */
-export const ACCEPTED_EXTENSIONS = [...PHOTO_EXTENSIONS, ...VIDEO_EXTENSIONS];
+export const ACCEPTED_EXTENSIONS = [...PHOTO_EXTENSIONS, ...RAW_EXTENSIONS, ...VIDEO_EXTENSIONS];
 
 /** Whether the server accepts a file of this name. */
 export function isAcceptedFile(name: string): boolean {

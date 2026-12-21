@@ -297,14 +297,64 @@
           </dd>
         }
         <dt>Owner</dt>
-        <dd>{{ m.mine ? 'You' : m.owner.displayName }}</dd>
+        <dd>
+          {{ m.mine ? 'You' : m.owner.displayName }}
+          @if (auth.isAdmin()) {
+            @if (ownerChoices(); as users) {
+              <div class="d-flex gap-2 mt-1">
+                <label for="newOwner" class="visually-hidden">New owner</label>
+                <select #newOwner id="newOwner" class="form-select form-select-sm">
+                  @for (user of users; track user.id) {
+                    <option [value]="user.id" [selected]="user.id === m.owner.id">
+                      {{ user.displayName }}
+                    </option>
+                  }
+                </select>
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm"
+                  [disabled]="ownerSaving()"
+                  (click)="setOwner(m, +newOwner.value)"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-outline-secondary btn-sm"
+                  (click)="ownerChoices.set(null)"
+                >
+                  Cancel
+                </button>
+              </div>
+            } @else {
+              <button type="button" class="btn btn-link btn-sm p-0 ms-2" (click)="chooseOwner()">
+                Change
+              </button>
+            }
+          }
+        </dd>
       </dl>
 
-      @if (m.originalUrl) {
-        <a class="btn btn-outline-secondary btn-sm mt-3" [href]="m.originalUrl">
-          <i class="bi bi-download me-1"></i>Download original
-        </a>
+      @if (actionError()) {
+        <div class="alert alert-danger py-2 small mt-3 mb-0" role="alert">{{ actionError() }}</div>
       }
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        @if (m.originalUrl) {
+          <a class="btn btn-outline-secondary btn-sm" [href]="m.originalUrl">
+            <i class="bi bi-download me-1"></i>Download original
+          </a>
+        }
+        @if (m.canTrash && !m.deletedAt) {
+          <button
+            type="button"
+            class="btn btn-outline-danger btn-sm"
+            [disabled]="trashing() || m.status === 'IMPORTING'"
+            (click)="moveToTrash(m)"
+          >
+            <i class="bi bi-trash me-1"></i>Delete
+          </button>
+        }
+      </div>
     }
   </aside>
 </div>

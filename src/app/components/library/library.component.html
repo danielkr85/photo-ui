@@ -12,6 +12,40 @@
       <span class="badge text-bg-primary ms-1">On</span>
     }
   </button>
+  <div class="dropdown">
+    <button
+      type="button"
+      class="btn btn-outline-secondary btn-sm dropdown-toggle"
+      data-bs-toggle="dropdown"
+      aria-expanded="false"
+      (click)="loadTimeline()"
+    >
+      <i class="bi bi-calendar3 me-1"></i>Jump to
+    </button>
+    <div class="dropdown-menu dropdown-menu-end timeline-menu">
+      @if (timelineError()) {
+        <p class="small text-danger px-3 mb-0">The timeline could not be loaded.</p>
+      } @else if (timeline() === null) {
+        <p class="small text-muted px-3 mb-0">Loading…</p>
+      } @else if (years().length === 0) {
+        <p class="small text-muted px-3 mb-0">Nothing to show yet.</p>
+      }
+      @for (year of years(); track year.year) {
+        <h6 class="dropdown-header">{{ year.year }}</h6>
+        @for (month of year.months; track month.month) {
+          <button
+            type="button"
+            class="dropdown-item d-flex justify-content-between gap-3"
+            [class.active]="startMonth()?.month === month.month"
+            (click)="jumpTo(month)"
+          >
+            {{ formatMonth(month.month) }}
+            <span class="small opacity-75">{{ month.count }}</span>
+          </button>
+        }
+      }
+    </div>
+  </div>
   @if (selecting()) {
     <button type="button" class="btn btn-outline-secondary btn-sm" (click)="stopSelecting()">
       Done
@@ -39,7 +73,7 @@
 >
   <div class="card-body py-2">
     <div class="row g-2 align-items-end">
-      <div class="col-8 col-lg-2">
+      <div class="col-8 col-lg-3">
         <label for="filterQ" class="form-label small mb-1">Search</label>
         <input
           id="filterQ"
@@ -173,7 +207,32 @@
           </div>
         </div>
       </div>
-      <div class="col-12 col-lg-1 d-grid">
+      <div class="col-6 col-lg-3">
+        <label for="filterCamera" class="form-label small mb-1">Camera</label>
+        <select
+          id="filterCamera"
+          class="form-select form-select-sm"
+          (change)="setFilter({ camera: $any($event.target).value || undefined })"
+        >
+          <option value="" [selected]="!filter().camera">Any</option>
+          @for (camera of cameraOptions(); track camera) {
+            <option [value]="camera" [selected]="filter().camera === camera">{{ camera }}</option>
+          }
+        </select>
+      </div>
+      <div class="col-6 col-lg-auto">
+        <div class="form-check mb-1">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            id="filterLocation"
+            [checked]="!!filter().hasLocation"
+            (change)="setFilter({ hasLocation: $any($event.target).checked || undefined })"
+          />
+          <label class="form-check-label small" for="filterLocation">With location</label>
+        </div>
+      </div>
+      <div class="col-12 col-lg-auto ms-lg-auto d-grid">
         <button
           type="button"
           class="btn btn-link btn-sm"
@@ -229,12 +288,42 @@
       @if (tags().length === 0) {
         <span class="small text-muted">Create a tag from a photo's details first.</span>
       }
+      <button
+        type="button"
+        class="btn btn-outline-danger btn-sm ms-md-auto"
+        (click)="trashSelected()"
+        [disabled]="bulkSaving() || selected().size === 0"
+      >
+        <i class="bi bi-trash me-1"></i>Delete
+      </button>
     </div>
     @if (bulkMessage(); as msg) {
       <div class="alert py-2 mb-0 rounded-top-0" [class]="'alert-' + msg.kind" role="status">
         {{ msg.text }}
       </div>
     }
+  </div>
+}
+
+@if (trashed().length > 0) {
+  <div class="alert alert-info d-flex flex-wrap align-items-center gap-2 py-2" role="status">
+    <i class="bi bi-trash" aria-hidden="true"></i>
+    {{ trashed().length }} {{ trashed().length === 1 ? 'item' : 'items' }} moved to the
+    <a routerLink="/trash">trash</a>
+    <button type="button" class="btn btn-sm btn-outline-primary ms-auto" (click)="undoTrash()">
+      Undo
+    </button>
+    <button type="button" class="btn-close" aria-label="Dismiss" (click)="trashed.set([])"></button>
+  </div>
+}
+
+@if (startMonth(); as month) {
+  <div class="alert alert-info d-flex align-items-center gap-2 py-2" role="status">
+    <i class="bi bi-calendar3" aria-hidden="true"></i>
+    Starting at {{ formatMonth(month.month) }} {{ month.month.slice(0, 4) }}
+    <button type="button" class="btn btn-sm btn-outline-primary ms-auto" (click)="refresh()">
+      Back to newest
+    </button>
   </div>
 }
 
@@ -366,5 +455,6 @@
     (next)="step(1)"
     (changed)="onChanged($event)"
     (tagCreated)="onTagCreated($event)"
+    (trashed)="onTrashed($event)"
   />
 }

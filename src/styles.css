@@ -16,6 +16,10 @@
 [data-bs-theme='dark'] .text-danger {
   color: var(--bs-danger-text-emphasis) !important;
 }
+[data-bs-theme='dark'] .btn-outline-danger {
+  --bs-btn-color: var(--bs-danger-text-emphasis);
+  --bs-btn-disabled-color: var(--bs-danger-text-emphasis);
+}
 
 /* Shapes and type: rounder and friendlier than stock Bootstrap. Colours are in themes.css. */
 :root {

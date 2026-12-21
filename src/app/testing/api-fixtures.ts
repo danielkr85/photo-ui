@@ -68,6 +68,7 @@ export function mediaSummary(id: string, overrides: Partial<MediaSummary> = {}):
     ownerId: 2,
     mine: true,
     thumbUrl: `https://bucket.example/derivatives/${id}/thumb.webp?sig=1`,
+    purgeAt: null,
     ...overrides,
   };
 }
@@ -80,6 +81,9 @@ export function mediaDetail(id: string, overrides: Partial<MediaDetail> = {}): M
     owner: { id: 2, displayName: 'Alice' },
     mine: true,
     canEdit: true,
+    canTrash: true,
+    deletedAt: null,
+    purgeAt: null,
     originalFilename: 'IMG_0042.JPG',
     sizeBytes: 2_483_112,
     mimeType: 'image/jpeg',
@@ -143,6 +147,7 @@ export function scanItem(id: number, path: string, overrides: Partial<ScanItem> 
     sha256: 'b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9',
     classification: 'NEW',
     matchedMediaId: null,
+    matchedInTrash: false,
     matchedItemId: null,
     matchedPath: null,
     importStatus: 'NONE',
