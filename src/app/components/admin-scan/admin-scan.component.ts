@@ -6,6 +6,7 @@ import { interval } from 'rxjs';
 import { apiErrorMessage } from '../../models/api-error.model';
 import {
   CLASSIFICATION_LABELS,
+  DATE_SOURCE_LABELS,
   Scan,
   SCAN_CLASSIFICATIONS,
   ScanClassification,
@@ -42,6 +43,7 @@ export class AdminScanComponent implements OnInit {
   readonly formatDateTime = formatDateTime;
   readonly classifications = SCAN_CLASSIFICATIONS;
   readonly labels = CLASSIFICATION_LABELS;
+  readonly dateSources = DATE_SOURCE_LABELS;
 
   readonly id = Number(this.route.snapshot.paramMap.get('id'));
   readonly scan = signal<Scan | null>(null);

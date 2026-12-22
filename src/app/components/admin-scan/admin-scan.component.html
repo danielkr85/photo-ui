@@ -300,8 +300,13 @@
                 </td>
                 <td class="text-break">
                   {{ item.path }}
-                  @if (item.lastModified) {
-                    <div class="text-muted">{{ formatDateTime(item.lastModified) }}</div>
+                  @if (item.takenAt && item.takenAtSource) {
+                    <div
+                      class="text-muted"
+                      title="Used as the capture date if the photo or video has none of its own"
+                    >
+                      {{ formatDateTime(item.takenAt) }} · {{ dateSources[item.takenAtSource] }}
+                    </div>
                   }
                 </td>
                 <td class="text-end text-nowrap">{{ formatBytes(item.sizeBytes) }}</td>

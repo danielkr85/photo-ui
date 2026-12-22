@@ -68,6 +68,9 @@ export interface ScanItem {
   matchedMediaId: string | null;
   /** The library copy is in the trash: the file here may be the last one that stays. */
   matchedInTrash: boolean;
+  /** The capture time an imported file gets if it has no date of its own, and where it came from. */
+  takenAt: string | null;
+  takenAtSource: ScanDateSource | null;
   matchedItemId: number | null;
   matchedPath: string | null;
   importStatus: ImportStatus;
@@ -111,4 +114,14 @@ export const CLASSIFICATION_LABELS: Record<ScanClassification, string> = {
   DUPLICATE_IN_SCAN: 'Duplicate in scan',
   UNSUPPORTED: 'Unsupported',
   ERROR: 'Errors',
+};
+
+/** File date (LOCAL, BROWSER), a saved modification-time tag, a year=/month=/day= folder, or when stored in S3. */
+export type ScanDateSource = 'FILE_MTIME' | 'MTIME_TAG' | 'FOLDER' | 'STORED';
+
+export const DATE_SOURCE_LABELS: Record<ScanDateSource, string> = {
+  FILE_MTIME: 'file date',
+  MTIME_TAG: 'saved file date',
+  FOLDER: 'folder date',
+  STORED: 'date stored in S3',
 };

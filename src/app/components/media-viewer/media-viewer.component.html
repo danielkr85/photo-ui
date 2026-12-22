@@ -147,8 +147,12 @@
         </div>
         <p class="text-muted small mb-3">
           {{ formatDateTime(m.takenAt) }}
-          @if (m.takenAtSource === 'FILE_MTIME' || m.takenAtSource === 'UPLOAD') {
-            <span title="The file has no capture date; this is its file or upload date">
+          @if (
+            m.takenAtSource === 'FILE_MTIME' ||
+            m.takenAtSource === 'FOLDER' ||
+            m.takenAtSource === 'UPLOAD'
+          ) {
+            <span title="The file has no capture date; this is its file, folder or upload date">
               (approximate)</span
             >
           }

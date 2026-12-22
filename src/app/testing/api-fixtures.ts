@@ -148,6 +148,8 @@ export function scanItem(id: number, path: string, overrides: Partial<ScanItem> 
     classification: 'NEW',
     matchedMediaId: null,
     matchedInTrash: false,
+    takenAt: null,
+    takenAtSource: null,
     matchedItemId: null,
     matchedPath: null,
     importStatus: 'NONE',
