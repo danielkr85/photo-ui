@@ -103,7 +103,8 @@ the browser's own full screen where available, the page's otherwise).
 - Don't add caching that could outlive a user switch (a different user must never see the previous one's data).
 - **Uploads go straight to S3**: `UploadService.putPart` PUTs each chunk to its presigned URL with `HttpClient`
   (outside `environment.apiUrl`, so no token) and reads the `ETag` response header, which the bucket's CORS must
-  expose. Files are hashed in the browser first so duplicates are skipped without sending bytes.
+  expose. Files are hashed in the browser first so duplicates are skipped without sending bytes. A part
+  with no progress for `PART_STALL_MS` (60 s) is aborted and sent again: connections can go quiet without failing.
 - Effects that write a signal they also read loop forever (it froze the test run once): read inside
   `untracked()`. `toObservable()` needs the injection context: call it in the constructor, not `ngOnInit`.
 - **Media URLs are presigned S3 URLs** returned by the API. They go straight into `<img>`/`<video>` or `fetch` and

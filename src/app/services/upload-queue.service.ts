@@ -1,6 +1,6 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { firstValueFrom, last, Subject, takeUntil, tap } from 'rxjs';
+import { firstValueFrom, last, Subject, takeUntil, tap, throwError, timeout } from 'rxjs';
 import { apiErrorMessage, isApiError } from '../models/api-error.model';
 import { isAcceptedFile, UploadStart } from '../models/upload.model';
 import { sha256File } from '../shared/hash';
@@ -35,6 +35,17 @@ export interface ScanImport {
 const PARALLEL_PARTS = 4;
 /** Attempts per part before the file fails. */
 const PART_ATTEMPTS = 3;
+/**
+ * A part with no progress and no answer for this long is abandoned and sent again (one of its attempts). A
+ * connection can go quiet without failing, after a network change or sleep, and would otherwise wait forever.
+ */
+export const PART_STALL_MS = 60_000;
+
+class PartStalledError extends Error {
+  constructor() {
+    super('The upload stopped making progress. Check your connection and retry.');
+  }
+}
 
 /**
  * The upload queue. Root-provided so uploads keep going while the user browses; one file at a time (hash, then
@@ -266,6 +277,11 @@ export class UploadQueueService {
           try {
             const done = await firstValueFrom(
               this.uploads.putPart(part.url, chunk).pipe(
+                // Unsubscribing on a stall aborts the request.
+                timeout({
+                  each: PART_STALL_MS,
+                  with: () => throwError(() => new PartStalledError()),
+                }),
                 takeUntil(cancel$),
                 tap((e) => {
                   if (e.kind === 'progress') {

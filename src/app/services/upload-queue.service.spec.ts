@@ -1,12 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpEventType, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { environment } from '../../environments/environment';
 import { mediaDetail } from '../testing/api-fixtures';
 import { TEST_USER } from '../testing/auth-fixtures';
 import { AuthService } from './auth.service';
-import { UploadQueueService } from './upload-queue.service';
+import { PART_STALL_MS, UploadQueueService } from './upload-queue.service';
 
 const API = environment.apiUrl;
 /** SHA-256 of "hello world". */
@@ -133,6 +133,45 @@ describe('UploadQueueService', () => {
       abort.flush(null);
       await vi.waitFor(() => expect(queue.items()[0].state).toBe('failed'));
       expect(queue.items()[0].message).toContain('503');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('sends a part again when its connection goes quiet, and fails after the last attempt', async () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+    });
+    try {
+      queue.add([file()]);
+      const start = await vi.waitFor(() => http.expectOne(`${API}/uploads`));
+      start.flush({
+        mediaId: 'm3',
+        partSize: 100,
+        parts: [{ partNumber: 1, url: 'https://bucket.example/q' }],
+        expiresAt: 'x',
+      });
+      // First attempt: no answer at all. After the stall limit it is abandoned and sent again.
+      const first = await vi.waitFor(() => http.expectOne('https://bucket.example/q'));
+      await vi.advanceTimersByTimeAsync(PART_STALL_MS - 1000);
+      expect(first.cancelled).toBe(false);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(first.cancelled).toBe(true);
+      await vi.advanceTimersByTimeAsync(2000);
+      // Second attempt: some progress, then quiet again.
+      const second = await vi.waitFor(() => http.expectOne('https://bucket.example/q'));
+      second.event({ type: HttpEventType.UploadProgress, loaded: 5, total: 11 });
+      await vi.advanceTimersByTimeAsync(PART_STALL_MS + 1000);
+      expect(second.cancelled).toBe(true);
+      await vi.advanceTimersByTimeAsync(3000);
+      // Third and last attempt stalls too: the file fails and the server drops the upload.
+      await vi.waitFor(() => http.expectOne('https://bucket.example/q'));
+      await vi.advanceTimersByTimeAsync(PART_STALL_MS + 1000);
+      const abort = await vi.waitFor(() => http.expectOne(`${API}/uploads/m3`));
+      expect(abort.request.method).toBe('DELETE');
+      abort.flush(null);
+      await vi.waitFor(() => expect(queue.items()[0].state).toBe('failed'));
+      expect(queue.items()[0].message).toContain('stopped making progress');
     } finally {
       vi.useRealTimers();
     }
