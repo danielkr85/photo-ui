@@ -10,10 +10,32 @@ import {
 } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { MediaSummary } from '../../models/media.model';
 import { mediaSummary, tag } from '../../testing/api-fixtures';
 import { filterFromParams, LibraryComponent } from './library.component';
 
 const API = environment.apiUrl;
+const DAYS = `${API}/media/days?days=10&sample=8`;
+
+/** A /media/days page: items grouped by their (UTC) date; count defaults to the number of items. */
+function daysPage(
+  items: MediaSummary[],
+  nextCursor: string | null = null,
+  counts: Record<string, number> = {},
+) {
+  const days: { date: string; count: number; items: MediaSummary[] }[] = [];
+  for (const item of items) {
+    const date = item.takenAt.slice(0, 10);
+    const day = days.find((d) => d.date === date);
+    if (day) {
+      day.items.push(item);
+    } else {
+      days.push({ date, count: 0, items: [item] });
+    }
+  }
+  days.forEach((d) => (d.count = counts[d.date] ?? d.items.length));
+  return { days, nextCursor };
+}
 
 describe('LibraryComponent', () => {
   let http: HttpTestingController;
@@ -70,37 +92,32 @@ describe('LibraryComponent', () => {
 
   it('jumps to a month and back', async () => {
     const { fixture, component, el } = setup({ type: 'PHOTO' });
-    http.expectOne(`${API}/media?size=60&type=PHOTO`).flush({
-      items: [mediaSummary('new')],
-      nextCursor: null,
-    });
+    http.expectOne(`${DAYS}&type=PHOTO`).flush(daysPage([mediaSummary('new')]));
     component.loadTimeline();
     http.expectOne(`${API}/media/timeline?type=PHOTO`).flush([
-      { month: '2022-07', count: 2, cursor: 'JUL' },
-      { month: '2021-12', count: 5, cursor: 'DEC' },
+      { month: '2022-07', count: 2, cursor: '2022-08-01' },
+      { month: '2021-12', count: 5, cursor: '2022-01-01' },
     ]);
     expect(component.years().map((y) => y.year)).toEqual(['2022', '2021']);
 
     component.jumpTo(component.years()[1].months[0]);
-    http.expectOne(`${API}/media?size=60&cursor=DEC&type=PHOTO`).flush({
-      items: [mediaSummary('old')],
-      nextCursor: null,
-    });
+    http
+      .expectOne(`${DAYS}&cursor=2022-01-01&type=PHOTO`)
+      .flush(daysPage([mediaSummary('old', { takenAt: '2021-12-31T12:00:00Z' })]));
     await fixture.whenStable();
     expect(component.items().map((i) => i.id)).toEqual(['old']);
     expect(el.textContent).toContain('Back to newest');
 
     component.refresh();
-    http.expectOne(`${API}/media?size=60&type=PHOTO`).flush({ items: [], nextCursor: null });
+    http.expectOne(`${DAYS}&type=PHOTO`).flush(daysPage([]));
     expect(component.startMonth()).toBeNull();
   });
 
   it('moves selected items to the trash and can undo it', async () => {
     const { fixture, component, el } = setup();
-    http.expectOne(`${API}/media?size=60`).flush({
-      items: [mediaSummary('a'), mediaSummary('b'), mediaSummary('c')],
-      nextCursor: null,
-    });
+    http
+      .expectOne(DAYS)
+      .flush(daysPage([mediaSummary('a'), mediaSummary('b'), mediaSummary('c')], null, {}));
     component.startSelecting();
     component.toggleSelected(component.items()[0]);
     component.toggleSelected(component.items()[2]);
@@ -110,47 +127,104 @@ describe('LibraryComponent', () => {
     trash.flush({ updated: 2 });
     await fixture.whenStable();
     expect(component.items().map((i) => i.id)).toEqual(['b']);
+    expect(component.days()[0].count).toBe(1);
     expect(el.textContent).toContain('2 items moved to the');
 
     component.undoTrash();
     const restore = http.expectOne(`${API}/media/bulk/restore`);
     expect(restore.request.body).toEqual({ mediaIds: ['a', 'c'] });
     restore.flush({ updated: 2 });
-    http.expectOne(`${API}/media?size=60`).flush({ items: [], nextCursor: null });
+    http.expectOne(DAYS).flush(daysPage([]));
     expect(component.trashed()).toEqual([]);
   });
 
-  it('loads the first page with the URL filters, groups by day and pages on', async () => {
+  it('loads days with the URL filters and pages on by day', async () => {
     const { fixture, component, el } = setup({ tags: '1', owner: 'others' });
-    http.expectOne(`${API}/media?size=60&tags=1&tagMode=any&owner=others`).flush({
-      items: [
-        mediaSummary('a', { takenAt: '2021-06-02T12:00:00Z' }),
-        mediaSummary('b', {
-          takenAt: '2021-06-01T12:00:00Z',
-          status: 'PROCESSING',
-          thumbUrl: null,
-        }),
-      ],
-      nextCursor: 'C1',
-    });
+    http.expectOne(`${DAYS}&tags=1&tagMode=any&owner=others`).flush(
+      daysPage(
+        [
+          mediaSummary('a', { takenAt: '2021-06-02T12:00:00Z' }),
+          mediaSummary('b', {
+            takenAt: '2021-06-01T12:00:00Z',
+            status: 'PROCESSING',
+            thumbUrl: null,
+          }),
+        ],
+        '2021-06-01',
+      ),
+    );
     await fixture.whenStable();
     expect(el.querySelectorAll('section').length).toBe(2);
     expect(el.querySelector('.cell img')?.getAttribute('src')).toContain('derivatives/a/thumb');
     expect(el.textContent).toContain('Processing');
 
     component.loadMore();
-    http.expectOne(`${API}/media?size=60&cursor=C1&tags=1&tagMode=any&owner=others`).flush({
-      items: [mediaSummary('c', { takenAt: '2021-05-01T12:00:00Z' })],
-      nextCursor: null,
-    });
+    http
+      .expectOne(`${DAYS}&cursor=2021-06-01&tags=1&tagMode=any&owner=others`)
+      .flush(daysPage([mediaSummary('c', { takenAt: '2021-05-01T12:00:00Z' })]));
     await fixture.whenStable();
     expect(component.items().map((i) => i.id)).toEqual(['a', 'b', 'c']);
-    component.loadMore(); // last page: no request
+    component.loadMore(); // no older days: no request
+  });
+
+  it('shows a sample of a busy day, then all of it on request, and back', async () => {
+    const { fixture, component, el } = setup({ type: 'PHOTO' });
+    const at = (n: number) => `2021-06-02T${String(20 - n).padStart(2, '0')}:00:00Z`;
+    const sample = [1, 4, 9].map((n) => mediaSummary(`s${n}`, { takenAt: at(n) }));
+    http.expectOne(`${DAYS}&type=PHOTO`).flush(daysPage(sample, null, { '2021-06-02': 150 }));
+    await fixture.whenStable();
+    const more = el.querySelector<HTMLButtonElement>('.cell.more')!;
+    expect(more.textContent).toContain('+147');
+    expect(more.getAttribute('aria-label')).toContain('Show 147 more');
+
+    more.click();
+    const first = Array.from({ length: 100 }, (_, n) => mediaSummary(`d${n}`, { takenAt: at(0) }));
+    http
+      .expectOne(`${API}/media?size=100&type=PHOTO&from=2021-06-02&to=2021-06-02`)
+      .flush({ items: first, nextCursor: 'P2' });
+    await fixture.whenStable();
+    expect(component.items().length).toBe(100);
+    expect(el.querySelector('.cell.more')!.textContent).toContain('+50');
+
+    component.expand(component.days()[0]);
+    http
+      .expectOne(`${API}/media?size=100&cursor=P2&type=PHOTO&from=2021-06-02&to=2021-06-02`)
+      .flush({
+        items: Array.from({ length: 50 }, (_, n) => mediaSummary(`e${n}`, { takenAt: at(0) })),
+        nextCursor: null,
+      });
+    await fixture.whenStable();
+    expect(component.items().length).toBe(150);
+    expect(el.querySelector('.cell.more')).toBeNull();
+
+    component.collapse(component.days()[0]);
+    await fixture.whenStable();
+    expect(component.items().map((i) => i.id)).toEqual(['s1', 's4', 's9']);
+  });
+
+  it('refreshes everything still processing in one request', async () => {
+    const { fixture, component } = setup();
+    http
+      .expectOne(DAYS)
+      .flush(
+        daysPage([
+          mediaSummary('a', { status: 'PROCESSING', thumbUrl: null }),
+          mediaSummary('b'),
+          mediaSummary('c', { status: 'IMPORTING', thumbUrl: null }),
+        ]),
+      );
+    component['refreshProcessing']();
+    http
+      .expectOne(`${API}/media/summaries?ids=a,c`)
+      .flush([mediaSummary('a'), mediaSummary('c', { status: 'PROCESSING', thumbUrl: null })]);
+    await fixture.whenStable();
+    expect(component.items().map((i) => i.status)).toEqual(['READY', 'READY', 'PROCESSING']);
+    expect(component.items()[0].thumbUrl).toContain('derivatives/a/thumb');
   });
 
   it('puts filter changes in the URL and reloads when it changes', async () => {
     const { fixture, component, navigate } = setup();
-    http.expectOne(`${API}/media?size=60`).flush({ items: [], nextCursor: null });
+    http.expectOne(DAYS).flush(daysPage([]));
     await fixture.whenStable();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('No photos yet');
 
@@ -164,17 +238,16 @@ describe('LibraryComponent', () => {
     );
     params.next(convertToParamMap({ q: 'sunset' }));
     fixture.detectChanges();
-    http.expectOne(`${API}/media?size=60&q=sunset`).flush({ items: [], nextCursor: null });
+    http.expectOne(`${DAYS}&q=sunset`).flush(daysPage([]));
     await fixture.whenStable();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Nothing matches');
   });
 
   it('bulk-tags only the selected items the user owns', async () => {
     const { fixture, component } = setup();
-    http.expectOne(`${API}/media?size=60`).flush({
-      items: [mediaSummary('a'), mediaSummary('b', { mine: false }), mediaSummary('c')],
-      nextCursor: null,
-    });
+    http
+      .expectOne(DAYS)
+      .flush(daysPage([mediaSummary('a'), mediaSummary('b', { mine: false }), mediaSummary('c')]));
     await fixture.whenStable();
 
     component.startSelecting();
@@ -196,11 +269,11 @@ describe('LibraryComponent', () => {
   it('shows a load error with a retry', async () => {
     const { fixture, component, el } = setup();
     http
-      .expectOne(`${API}/media?size=60`)
+      .expectOne(DAYS)
       .flush({ message: 'Database down', status: 500 }, { status: 500, statusText: 'Error' });
     await fixture.whenStable();
     expect(el.textContent).toContain('Database down');
     component.retry();
-    http.expectOne(`${API}/media?size=60`).flush({ items: [], nextCursor: null });
+    http.expectOne(DAYS).flush(daysPage([]));
   });
 });

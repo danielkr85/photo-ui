@@ -130,3 +130,18 @@
   min-width: 13rem;
   overflow-y: auto;
 }
+
+/* Days far off screen skip layout and painting until they come near. */
+.day {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+
+.cell.more {
+  border: 1px dashed var(--bs-border-color);
+  background: var(--bs-tertiary-bg);
+}
+
+.cell.more .placeholder-content {
+  color: var(--bs-body-color);
+}

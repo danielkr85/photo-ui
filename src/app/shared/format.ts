@@ -21,20 +21,15 @@ export function formatDateTime(instant: string): string {
   });
 }
 
-/** The local day of an instant as a heading, e.g. "Tue, June 1, 2021". */
-export function formatDay(instant: string): string {
-  return new Date(instant).toLocaleDateString(undefined, {
+/** A calendar day (yyyy-MM-dd) like formatDay, without moving it through a time zone. */
+export function formatDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, {
     weekday: 'short',
     year: 'numeric',
     month: 'long',
     day: 'numeric',
   });
-}
-
-/** Local yyyy-MM-dd of an instant, for grouping. */
-export function localDayKey(instant: string): string {
-  const d = new Date(instant);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 /** Value for `<input type="datetime-local">` from an instant, in local time. */

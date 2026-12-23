@@ -78,7 +78,11 @@ describe('AdminScanComponent', () => {
     const req = http.expectOne(`${API}/3/import`);
     expect(req.request.body).toEqual({ itemIds: [1] });
     req.flush({ queued: 1, skipped: 0 });
-    http.expectOne(`${API}/3`).flush(scan(3, { imports: { queued: 1, imported: 0, failed: 0 } }));
+    http.expectOne(`${API}/3`).flush(
+      scan(3, {
+        imports: { queued: 1, uploading: 0, imported: 0, withoutPreview: 0, failed: 0 },
+      }),
+    );
     http
       .expectOne((r) => r.url === `${API}/3/items`)
       .flush({ items, page: 0, size: 100, totalItems: 3, totalPages: 1 });

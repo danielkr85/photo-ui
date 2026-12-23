@@ -56,6 +56,12 @@ const appRoutes: Routes = [
       import('./components/admin-jobs/admin-jobs.component').then((m) => m.AdminJobsComponent),
   },
   {
+    path: 'admin/usage',
+    canActivate: [adminGuard],
+    loadComponent: () =>
+      import('./components/admin-usage/admin-usage.component').then((m) => m.AdminUsageComponent),
+  },
+  {
     path: 'admin/similar',
     canActivate: [adminGuard],
     loadComponent: () =>

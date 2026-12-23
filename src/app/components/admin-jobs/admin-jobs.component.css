@@ -1,0 +1,37 @@
+/* One colour per stage in the time bar and its legend; Bootstrap's theme colours follow the palette. */
+.stage-0 {
+  background-color: var(--bs-primary);
+}
+.stage-1 {
+  background-color: var(--bs-info);
+}
+.stage-2 {
+  background-color: var(--bs-success);
+}
+.stage-3 {
+  background-color: var(--bs-warning);
+}
+.stage-4 {
+  background-color: var(--bs-danger);
+}
+.stage-5 {
+  background-color: var(--bs-secondary);
+}
+
+.stage-dot {
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  margin-right: 0.3rem;
+  border-radius: 50%;
+  vertical-align: baseline;
+}
+
+/* A tool's output: keep its lines, scroll instead of stretching the page. */
+.job-detail {
+  max-height: 16rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.75rem;
+}

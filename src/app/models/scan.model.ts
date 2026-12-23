@@ -33,7 +33,17 @@ export interface Scan {
   classifications: Record<ScanClassification, number>;
   /** Total size of the NEW items. */
   newBytes: number;
-  imports: { queued: number; imported: number; failed: number };
+  /**
+   * queued: on their way in, of which `uploading` still wait for the browser's upload (the rest wait for
+   * processing). withoutPreview: imported, but processing failed (see Processing jobs).
+   */
+  imports: {
+    queued: number;
+    uploading: number;
+    imported: number;
+    withoutPreview: number;
+    failed: number;
+  };
   error: string | null;
   startedAt: string;
   finishedAt: string | null;

@@ -1,0 +1,384 @@
+<div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+  <h2 class="h3 mb-0 me-auto">Cloud usage</h2>
+  <button
+    type="button"
+    class="btn btn-outline-secondary btn-sm"
+    [disabled]="loading()"
+    (click)="load()"
+  >
+    <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+  </button>
+</div>
+<p class="text-muted small mb-3">
+  What the library keeps in S3 and what this server did with it, with estimated costs. Your AWS bill
+  is the real figure.
+</p>
+
+@if (error()) {
+  <div class="alert alert-danger" role="alert">{{ error() }}</div>
+}
+
+@if (usage(); as u) {
+  @let month = u.periods[0];
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-md-3">
+      <div class="card h-100">
+        <div class="card-body py-2">
+          <div class="small text-muted">Stored</div>
+          <div class="fs-5">{{ gb(u.storage.totalBytes) }}</div>
+          <div class="small text-muted">{{ count(u.storage.originals.count) }} files</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card h-100">
+        <div class="card-body py-2">
+          <div class="small text-muted">Storage per month</div>
+          <div class="fs-5">up to {{ dollars(u.storage.estimatedMonthlyCost) }}</div>
+          <div class="small text-muted">less once originals move to cheaper tiers</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card h-100">
+        <div class="card-body py-2">
+          <div class="small text-muted">{{ month.label }}: requests and transfer</div>
+          <div class="fs-5">{{ dollars(total(month)) }}</div>
+          <div class="small text-muted">plus storage</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card h-100">
+        <div class="card-body py-2">
+          <div class="small text-muted">Free transfer used this month</div>
+          <div class="fs-5">
+            {{ gb(month.downloadedBytes) }}
+            <span class="small text-muted">of {{ u.prices.freeTransferGb }} GB</span>
+          </div>
+          <div
+            class="progress mt-1"
+            style="height: 0.4rem"
+            role="progressbar"
+            [attr.aria-valuenow]="freeUsed(month, u.prices.freeTransferGb)"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-label="Share of the free transfer used"
+          >
+            <div
+              class="progress-bar"
+              [class.bg-warning]="freeUsed(month, u.prices.freeTransferGb) >= 80"
+              [style.width.%]="freeUsed(month, u.prices.freeTransferGb)"
+            ></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h3 class="h5">What is stored</h3>
+  <div class="table-responsive mb-3">
+    <table class="table table-sm align-middle">
+      <thead>
+        <tr>
+          <th scope="col"></th>
+          <th scope="col" class="text-end">Files</th>
+          <th scope="col" class="text-end">Size</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row" class="fw-normal">Originals</th>
+          <td class="text-end">{{ count(u.storage.originals.count) }}</td>
+          <td class="text-end">{{ gb(u.storage.originals.bytes) }}</td>
+        </tr>
+        <tr>
+          <th scope="row" class="fw-normal">Previews and video copies</th>
+          <td class="text-end">{{ count(u.storage.derivatives.count) }}</td>
+          <td class="text-end">{{ gb(u.storage.derivatives.bytes) }}</td>
+        </tr>
+        <tr>
+          <th scope="row" class="fw-normal">In the trash</th>
+          <td class="text-end">{{ count(u.storage.trash.count) }}</td>
+          <td class="text-end">{{ gb(u.storage.trash.bytes) }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 class="h5">What the server did</h3>
+  <div class="table-responsive mb-1">
+    <table class="table table-sm align-middle">
+      <thead>
+        <tr>
+          <th scope="col"></th>
+          @for (p of u.periods; track p.label) {
+            <th scope="col" class="text-end">{{ p.label }}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row" class="fw-normal">
+            Write requests
+            <div class="small text-muted">uploads, copies, listings</div>
+          </th>
+          @for (p of u.periods; track p.label) {
+            <td class="text-end">{{ count(p.writeRequests + p.browserUploadParts) }}</td>
+          }
+        </tr>
+        <tr>
+          <th scope="row" class="fw-normal">
+            Read requests
+            <div class="small text-muted">downloads and checks</div>
+          </th>
+          @for (p of u.periods; track p.label) {
+            <td class="text-end">{{ count(p.readRequests) }}</td>
+          }
+        </tr>
+        <tr>
+          <th scope="row" class="fw-normal">
+            Downloaded from S3
+            <div class="small text-muted">originals fetched to make previews</div>
+          </th>
+          @for (p of u.periods; track p.label) {
+            <td class="text-end">{{ gb(p.downloadedBytes) }}</td>
+          }
+        </tr>
+        <tr>
+          <th scope="row" class="fw-normal">
+            Uploaded to S3
+            <div class="small text-muted">from browsers and the server (free)</div>
+          </th>
+          @for (p of u.periods; track p.label) {
+            <td class="text-end">{{ gb(p.browserUploadedBytes + p.uploadedBytes) }}</td>
+          }
+        </tr>
+        <tr>
+          <th scope="row" class="fw-normal">Requests cost</th>
+          @for (p of u.periods; track p.label) {
+            <td class="text-end">{{ dollars(p.requestCost) }}</td>
+          }
+        </tr>
+        <tr>
+          <th scope="row" class="fw-normal">
+            Transfer cost
+            <div class="small text-muted">after {{ u.prices.freeTransferGb }} GB free a month</div>
+          </th>
+          @for (p of u.periods; track p.label) {
+            <td class="text-end">{{ dollars(p.transferCost) }}</td>
+          }
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small text-muted mb-3">
+    Not counted: photos and videos your browser loads straight from S3 (thumbnails are a few kB,
+    previews a few hundred kB, but playing an original video can download its whole file), and other
+    AWS services sharing the free transfer allowance.
+  </p>
+
+  <h3 class="h5">Last 30 days</h3>
+  @if (activeDays().length === 0) {
+    <p class="text-muted">No activity recorded yet.</p>
+  } @else {
+    <div class="table-responsive mb-3">
+      <table class="table table-sm align-middle">
+        <thead>
+          <tr>
+            <th scope="col">Day (UTC)</th>
+            <th scope="col" class="text-end">Writes</th>
+            <th scope="col" class="text-end">Reads</th>
+            <th scope="col" class="text-end">Uploaded</th>
+            <th scope="col" class="text-end">Downloaded</th>
+            <th scope="col" class="w-25 d-none d-md-table-cell">
+              <span class="visually-hidden">Downloaded, as a bar</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (d of activeDays(); track d.day) {
+            <tr>
+              <td class="text-nowrap">{{ day(d.day) }}</td>
+              <td class="text-end">{{ count(d.writeRequests) }}</td>
+              <td class="text-end">{{ count(d.readRequests) }}</td>
+              <td class="text-end text-nowrap">{{ gb(d.uploadedBytes) }}</td>
+              <td class="text-end text-nowrap">{{ gb(d.downloadedBytes) }}</td>
+              <td class="d-none d-md-table-cell">
+                <div class="progress" style="height: 0.5rem" aria-hidden="true">
+                  <div class="progress-bar" [style.width.%]="barWidth(d)"></div>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  <section class="card mb-3" aria-labelledby="prices-heading">
+    <div class="card-body">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <h3 class="h6 mb-0 me-auto" id="prices-heading">Prices used for the estimates</h3>
+        @if (!editing()) {
+          <button type="button" class="btn btn-outline-secondary btn-sm" (click)="edit(u.prices)">
+            Edit prices
+          </button>
+        }
+      </div>
+      @if (!editing()) {
+        <p class="small mb-1">
+          Storage {{ price(u.prices.storagePerGbMonth) }} per GB a month ·
+          {{ price(u.prices.writePer1000) }} per 1,000 writes ·
+          {{ price(u.prices.readPer1000) }} per 1,000 reads ·
+          {{ price(u.prices.transferOutPerGb) }} per GB transferred out, after
+          {{ u.prices.freeTransferGb }} GB free a month.
+        </p>
+        <p class="small text-muted mb-0">
+          @if (u.prices.custom && u.prices.updatedAt) {
+            Your own prices, set {{ formatDateTime(u.prices.updatedAt) }}.
+          } @else {
+            AWS list prices for S3 Standard in {{ u.region }} (USD). Check them against your bill or
+            the AWS pricing page and correct them here.
+          }
+        </p>
+      } @else {
+        <form [formGroup]="form" (ngSubmit)="savePrices()" novalidate>
+          @if (formError()) {
+            <div class="alert alert-danger py-2" role="alert">{{ formError() }}</div>
+          }
+          <div class="row g-2 mb-2">
+            <div class="col-6 col-md">
+              <label class="form-label small" for="price-storagePerGbMonth"
+                >Storage <span class="text-muted">per GB a month</span></label
+              >
+              <input
+                id="price-storagePerGbMonth"
+                type="number"
+                min="0"
+                step="0.001"
+                class="form-control form-control-sm"
+                formControlName="storagePerGbMonth"
+                [class.is-invalid]="
+                  form.controls.storagePerGbMonth.invalid && form.controls.storagePerGbMonth.touched
+                "
+              />
+              <div class="invalid-feedback">
+                {{ serverError(form.controls.storagePerGbMonth) ?? 'Enter 0 or more.' }}
+              </div>
+            </div>
+            <div class="col-6 col-md">
+              <label class="form-label small" for="price-writePer1000"
+                >Write requests <span class="text-muted">per 1,000</span></label
+              >
+              <input
+                id="price-writePer1000"
+                type="number"
+                min="0"
+                step="0.0001"
+                class="form-control form-control-sm"
+                formControlName="writePer1000"
+                [class.is-invalid]="
+                  form.controls.writePer1000.invalid && form.controls.writePer1000.touched
+                "
+              />
+              <div class="invalid-feedback">
+                {{ serverError(form.controls.writePer1000) ?? 'Enter 0 or more.' }}
+              </div>
+            </div>
+            <div class="col-6 col-md">
+              <label class="form-label small" for="price-readPer1000"
+                >Read requests <span class="text-muted">per 1,000</span></label
+              >
+              <input
+                id="price-readPer1000"
+                type="number"
+                min="0"
+                step="0.0001"
+                class="form-control form-control-sm"
+                formControlName="readPer1000"
+                [class.is-invalid]="
+                  form.controls.readPer1000.invalid && form.controls.readPer1000.touched
+                "
+              />
+              <div class="invalid-feedback">
+                {{ serverError(form.controls.readPer1000) ?? 'Enter 0 or more.' }}
+              </div>
+            </div>
+            <div class="col-6 col-md">
+              <label class="form-label small" for="price-transferOutPerGb"
+                >Transfer out <span class="text-muted">per GB</span></label
+              >
+              <input
+                id="price-transferOutPerGb"
+                type="number"
+                min="0"
+                step="0.001"
+                class="form-control form-control-sm"
+                formControlName="transferOutPerGb"
+                [class.is-invalid]="
+                  form.controls.transferOutPerGb.invalid && form.controls.transferOutPerGb.touched
+                "
+              />
+              <div class="invalid-feedback">
+                {{ serverError(form.controls.transferOutPerGb) ?? 'Enter 0 or more.' }}
+              </div>
+            </div>
+            <div class="col-6 col-md">
+              <label class="form-label small" for="price-freeTransferGb"
+                >Free transfer <span class="text-muted">GB a month</span></label
+              >
+              <input
+                id="price-freeTransferGb"
+                type="number"
+                min="0"
+                step="1"
+                class="form-control form-control-sm"
+                formControlName="freeTransferGb"
+                [class.is-invalid]="
+                  form.controls.freeTransferGb.invalid && form.controls.freeTransferGb.touched
+                "
+              />
+              <div class="invalid-feedback">
+                {{ serverError(form.controls.freeTransferGb) ?? 'Enter 0 or more.' }}
+              </div>
+            </div>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-primary btn-sm" [disabled]="saving()">
+              @if (saving()) {
+                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+              }
+              Save prices
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline-secondary btn-sm"
+              [disabled]="saving()"
+              (click)="editing.set(false)"
+            >
+              Cancel
+            </button>
+            @if (u.prices.custom) {
+              <button
+                type="button"
+                class="btn btn-outline-secondary btn-sm ms-auto"
+                [disabled]="saving()"
+                (click)="resetPrices()"
+              >
+                Reset to defaults ({{ price(u.defaults.storagePerGbMonth) }} per GB…)
+              </button>
+            }
+          </div>
+        </form>
+      }
+    </div>
+  </section>
+  <p class="small text-muted">
+    Counted since this page was added; updated {{ formatDateTime(u.generatedAt) }}.
+  </p>
+} @else if (loading()) {
+  <div class="spinner-border text-secondary" role="status">
+    <span class="visually-hidden">Loading…</span>
+  </div>
+}

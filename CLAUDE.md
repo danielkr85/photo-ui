@@ -43,11 +43,12 @@ src/app/
 │                        library (home: grid, filters, bulk tags), media-viewer (overlay used by library),
 │                        upload, login, profile, admin-users, admin-groups, admin-tags,
 │                        admin-scans (list + start form), admin-scan (one scan's report and imports),
-│                        trash, admin-jobs (failed processing), admin-similar (near-duplicates)
+│                        trash, admin-jobs (queue stats, failed/waiting/running/done, attempt details),
+│                        admin-usage (cloud usage, cost estimates, editable prices), admin-similar (near-duplicates)
 ├── services/            all HTTP calls; one service per backend resource (AdminUserService in user.service.ts,
 │                        AdminGroupService in group.service.ts, TagService + AdminTagService in tag.service.ts,
 │                        MediaService + AdminMediaService in media.service.ts, UploadService, AdminJobService in
-│                        job.service.ts, AdminScanService in scan.service.ts), plus ThemeService,
+│                        job.service.ts, AdminScanService in scan.service.ts, AdminUsageService in usage.service.ts), plus ThemeService,
 │                        UploadQueueService (root-scoped upload queue: hash → start → parts to S3 → complete;
 │                        also uploads browser-scan items via the scan; cleared on sign-out) and
 │                        BrowserScanService (hashes a picked folder for a BROWSER scan, keeps its files for
@@ -61,10 +62,13 @@ src/app/
 ```
 Routes (`app.routes.ts`) are lazy `loadComponent`s. Everything except `/login` sits under the `authGuard` parent;
 admin pages (`/admin/users`, `/admin/groups`, `/admin/tags`, `/admin/scans`, `/admin/scans/:id`, `/admin/jobs`,
-`/admin/similar`) also need `adminGuard`. `/upload` is the upload page, `/trash` the trash.
+`/admin/similar`, `/admin/usage`) also need `adminGuard`. `/upload` is the upload page, `/trash` the trash.
 Library filters live in the URL query (`q`, `type`, `from`, `to`, `tags`, `tagMode`, `owner`, `untagged`, `camera`,
-`hasLocation`); the library reloads from the first page when they change and pages on with the keyset `nextCursor`.
-"Jump to" loads `/media/timeline` when opened and restarts the list from the chosen month's cursor (not in the URL).
+`hasLocation`); the library reloads when they change. It loads **days** (`/media/days`, 10 days per request as
+the user scrolls), each showing a stable sample of 8 items and a "+N" tile that loads the whole day
+(`/media?from=day&to=day`, 100 per page) and "Show fewer" to go back. Items still processing are refreshed with one
+`/media/summaries` call every 4 s. Day sections use `content-visibility: auto`. "Jump to" loads `/media/timeline`
+when opened and restarts the list from the chosen month's day cursor (not in the URL).
 
 ## Core Non-Negotiables
 

@@ -130,7 +130,7 @@ export function scan(id: number, overrides: Partial<Scan> = {}): Scan {
     filesProcessed: 4,
     classifications: { NEW: 2, IN_LIBRARY: 1, DUPLICATE_IN_SCAN: 1, UNSUPPORTED: 0, ERROR: 0 },
     newBytes: 2_000_000,
-    imports: { queued: 0, imported: 0, failed: 0 },
+    imports: { queued: 0, uploading: 0, imported: 0, withoutPreview: 0, failed: 0 },
     error: null,
     startedAt: '2026-12-19T14:00:00Z',
     finishedAt: '2026-12-19T14:01:00Z',

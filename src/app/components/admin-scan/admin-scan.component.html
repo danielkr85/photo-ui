@@ -138,13 +138,23 @@
         <div class="card-body py-2">
           <div class="small text-muted">Imported</div>
           <div class="fs-5">{{ s.imports.imported }}</div>
-          @if (s.imports.queued || s.imports.failed) {
+          @if (s.imports.queued || s.imports.failed || s.imports.withoutPreview) {
             <div class="small text-muted">
-              @if (s.imports.queued) {
-                {{ s.imports.queued }} in progress
+              @if (s.imports.uploading) {
+                <div>{{ s.imports.uploading }} uploading</div>
+              }
+              @if (s.imports.queued - s.imports.uploading > 0) {
+                <div>{{ s.imports.queued - s.imports.uploading }} waiting for processing</div>
+              }
+              @if (s.imports.withoutPreview) {
+                <div>
+                  <a class="link-warning" routerLink="/admin/jobs"
+                    >{{ s.imports.withoutPreview }} without a preview</a
+                  >
+                </div>
               }
               @if (s.imports.failed) {
-                <span class="text-danger">{{ s.imports.failed }} failed</span>
+                <div class="text-danger">{{ s.imports.failed }} failed</div>
               }
             </div>
           }

@@ -19,6 +19,80 @@
   Files that fail stay in the library; only their preview is missing.
 </p>
 
+@if (stats(); as st) {
+  <div class="card mb-3">
+    <div class="card-body py-2">
+      <div class="row g-3 small">
+        <div class="col-6 col-md-3">
+          <div class="text-muted">Done in the last hour</div>
+          <div class="fs-5">{{ st.doneLastHour }}</div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="text-muted">Last 24 hours</div>
+          <div class="fs-5">
+            {{ st.doneLast24h }} done
+            @if (st.failedLast24h) {
+              <span class="small text-danger-emphasis">· {{ st.failedLast24h }} failed tries</span>
+            }
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="text-muted">Queue</div>
+          <div class="fs-5">{{ st.pending + st.running }}</div>
+          <div class="text-muted">{{ st.running }} running on {{ st.workers }} workers</div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="text-muted">Finished in</div>
+          <div class="fs-5">
+            @if (st.pending + st.running === 0) {
+              Nothing waiting
+            } @else if (st.etaMinutes !== null) {
+              {{ eta(st.etaMinutes) }}
+            } @else {
+              —
+            }
+          </div>
+          @if (st.pending + st.running > 0 && st.etaMinutes !== null) {
+            <div class="text-muted">at the last hour's pace</div>
+          }
+        </div>
+      </div>
+      @if (st.byType.length) {
+        <div class="small mt-2">
+          <span class="text-muted">Average time per file, last 24 hours:</span>
+          @for (t of st.byType; track t.type) {
+            <span class="ms-2"
+              >{{ t.type === 'PHOTO' ? 'photos' : 'videos' }} {{ seconds(t.averageMs) }}
+              <span class="text-muted">({{ t.count }})</span></span
+            >
+          }
+        </div>
+        @if (shares(st.averageStageMs); as parts) {
+          <div
+            class="progress-stacked mt-2"
+            style="height: 1.25rem"
+            role="img"
+            [attr.aria-label]="'Where the time goes: ' + timings(st.averageStageMs)"
+          >
+            @for (part of parts; track part.stage; let i = $index) {
+              <div class="progress" [style.width.%]="part.percent" [title]="part.label">
+                <div class="progress-bar stage-{{ i % 6 }}"></div>
+              </div>
+            }
+          </div>
+          <div class="small text-muted mt-1">
+            @for (part of parts; track part.stage; let i = $index) {
+              <span class="me-3 text-nowrap"
+                ><span class="stage-dot stage-{{ i % 6 }}"></span>{{ part.label }}</span
+              >
+            }
+          </div>
+        }
+      }
+    </div>
+  </div>
+}
+
 @if (message()) {
   <div class="alert alert-success py-2" role="status">{{ message() }}</div>
 }
@@ -38,7 +112,9 @@
       >
         {{ tab.label }}
         @if (page(); as p) {
-          <span class="small">{{ p.counts[tab.status] ?? 0 }}</span>
+          @if (p.counts[tab.status] !== undefined) {
+            <span class="small">{{ p.counts[tab.status] }}</span>
+          }
         }
       </button>
     </li>
@@ -53,31 +129,106 @@
   } @else {
     <ul class="list-group mb-3">
       @for (job of p.items; track job.id) {
-        <li class="list-group-item d-flex flex-wrap align-items-start gap-2">
-          <div class="flex-grow-1 text-break">
-            <strong>{{ job.originalFilename }}</strong>
-            <div class="small text-body-secondary">
-              {{ job.ownerName }} · {{ job.kind === 'IMPORT' ? 'Import' : 'Processing' }} ·
-              {{ job.attempts }} {{ job.attempts === 1 ? 'attempt' : 'attempts' }} ·
-              {{ formatDateTime(job.updatedAt) }}
-              @if (job.status === 'PENDING' && job.attempts > 0) {
-                · next try {{ formatDateTime(job.runAfter) }}
+        <li class="list-group-item">
+          <div class="d-flex flex-wrap align-items-start gap-2">
+            <div class="flex-grow-1 text-break">
+              <strong>{{ job.originalFilename }}</strong>
+              <div class="small text-body-secondary">
+                {{ job.ownerName }} · {{ job.kind === 'IMPORT' ? 'Import' : 'Processing' }} ·
+                {{ job.attempts }} {{ job.attempts === 1 ? 'attempt' : 'attempts' }} ·
+                {{ formatDateTime(job.updatedAt) }}
+                @if (job.status === 'PENDING' && job.attempts > 0) {
+                  · next try {{ formatDateTime(job.runAfter) }}
+                }
+              </div>
+              @if (job.error) {
+                <div class="small text-danger-emphasis">{{ job.error }}</div>
               }
             </div>
-            @if (job.error) {
-              <div class="small text-danger-emphasis">{{ job.error }}</div>
-            }
-          </div>
-          @if (job.status === 'FAILED') {
             <button
               type="button"
-              class="btn btn-outline-primary btn-sm"
-              [disabled]="busy()"
-              [attr.aria-label]="'Retry ' + job.originalFilename"
-              (click)="retry(job)"
+              class="btn btn-outline-secondary btn-sm"
+              [attr.aria-expanded]="openId() === job.id"
+              [attr.aria-label]="'Details of ' + job.originalFilename"
+              (click)="toggle(job)"
             >
-              Retry
+              Details
             </button>
+            @if (job.status === 'FAILED') {
+              <button
+                type="button"
+                class="btn btn-outline-primary btn-sm"
+                [disabled]="busy()"
+                [attr.aria-label]="'Retry ' + job.originalFilename"
+                (click)="retry(job)"
+              >
+                Retry
+              </button>
+            }
+          </div>
+
+          @if (openId() === job.id) {
+            <div class="mt-2 pt-2 border-top small">
+              @if (detail(); as d) {
+                <dl class="row mb-2">
+                  <dt class="col-sm-3 fw-normal text-muted">File</dt>
+                  <dd class="col-sm-9 mb-1">
+                    {{ d.mediaType === 'VIDEO' ? 'Video' : 'Photo' }} · {{ d.mimeType }} ·
+                    {{ formatBytes(d.sizeBytes) }}
+                    @if (d.inTrash) {
+                      · in the trash
+                    }
+                  </dd>
+                  @if (d.sourcePath) {
+                    <dt class="col-sm-3 fw-normal text-muted">From</dt>
+                    <dd class="col-sm-9 mb-1 text-break">
+                      <a [routerLink]="['/admin/scans', d.scanId]">Scan {{ d.scanId }}</a
+                      >:
+                      {{ d.sourcePath }}
+                    </dd>
+                  }
+                  <dt class="col-sm-3 fw-normal text-muted">Queued</dt>
+                  <dd class="col-sm-9 mb-1">{{ formatDateTime(d.createdAt) }}</dd>
+                </dl>
+                @if (d.history.length === 0) {
+                  <p class="text-muted mb-0">
+                    No attempts recorded yet (attempts before this version weren't recorded).
+                  </p>
+                }
+                @for (a of d.history; track a.attempt + '-' + a.finishedAt) {
+                  <div class="mb-2">
+                    <div>
+                      <strong>Attempt {{ a.attempt }}</strong> ·
+                      <span [class.text-danger-emphasis]="a.outcome !== 'DONE'">{{
+                        outcome(a)
+                      }}</span>
+                      · {{ seconds(a.durationMs) }} · {{ formatDateTime(a.finishedAt) }}
+                    </div>
+                    @if (a.error) {
+                      <div class="text-danger-emphasis">{{ a.error }}</div>
+                    }
+                    @if (timings(a.timings); as t) {
+                      <div class="text-muted">{{ t }}</div>
+                    }
+                    <div class="text-muted">
+                      Downloaded {{ formatBytes(a.bytesDownloaded) }} · uploaded
+                      {{ formatBytes(a.bytesUploaded) }}
+                    </div>
+                    @if (a.detail) {
+                      <pre class="job-detail bg-body-tertiary border rounded p-2 mt-1 mb-0">{{
+                        a.detail
+                      }}</pre>
+                    }
+                  </div>
+                }
+              } @else if (detailError()) {
+                <div class="text-danger">{{ detailError() }}</div>
+              } @else {
+                <div class="spinner-border spinner-border-sm text-secondary" role="status">
+                  <span class="visually-hidden">Loading…</span>
+                </div>
+              }
+            </div>
           }
         </li>
       }

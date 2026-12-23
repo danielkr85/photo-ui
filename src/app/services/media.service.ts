@@ -4,10 +4,12 @@ import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
   BulkTagsRequest,
+  MediaDaysPage,
   MediaDetail,
   MediaFacets,
   MediaFilter,
   MediaPage,
+  MediaSummary,
   MediaTagsRequest,
   MediaUpdateRequest,
   SimilarPhotos,
@@ -27,6 +29,32 @@ export class MediaService {
       params = params.set('cursor', cursor);
     }
     return this.http.get<MediaPage>(this.baseUrl, { params: withFilter(params, filter) });
+  }
+
+  /**
+   * The library a day at a time: per day the count and a stable sample of `sample` items. `cursor` is a day
+   * (yyyy-MM-dd): only older days come back. 400 for a malformed cursor or out-of-range sizes.
+   */
+  getDays(
+    filter: MediaFilter,
+    cursor: string | null,
+    days = 10,
+    sample = 8,
+  ): Observable<MediaDaysPage> {
+    let params = new HttpParams().set('days', days).set('sample', sample);
+    if (cursor) {
+      params = params.set('cursor', cursor);
+    }
+    return this.http.get<MediaDaysPage>(`${this.baseUrl}/days`, {
+      params: withFilter(params, filter),
+    });
+  }
+
+  /** Current summaries of up to 100 items; those the caller can't see (or in the trash) are left out. */
+  getSummaries(ids: string[]): Observable<MediaSummary[]> {
+    return this.http.get<MediaSummary[]>(`${this.baseUrl}/summaries`, {
+      params: new HttpParams().set('ids', ids.join(',')),
+    });
   }
 
   /** Items per month for the same filters, newest month first. */

@@ -105,9 +105,27 @@ export interface MediaFilter {
 }
 
 /** One month with items ('yyyy-MM'). `cursor` lists from that month's newest item on. */
+/**
+ * One day of the library (household time zone): how many items match and a sample of them, newest first. The
+ * sample is the same on every visit; the whole day is GET /media with from = to = date.
+ */
+export interface MediaDay {
+  /** yyyy-MM-dd */
+  date: string;
+  count: number;
+  items: MediaSummary[];
+}
+
+export interface MediaDaysPage {
+  days: MediaDay[];
+  /** Pass back as `cursor` for older days; null when there are none. */
+  nextCursor: string | null;
+}
+
 export interface TimelineMonth {
   month: string;
   count: number;
+  /** A GET /media/days cursor that starts at the month's newest day. */
   cursor: string;
 }
 

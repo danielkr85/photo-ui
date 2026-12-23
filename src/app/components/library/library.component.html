@@ -366,13 +366,19 @@
   </div>
 }
 
-@for (day of days(); track day.key) {
-  <section class="mb-4" [attr.aria-label]="day.label">
-    <div class="d-flex align-items-center gap-2 mb-2">
+@for (day of days(); track day.date) {
+  <section class="day mb-4" [attr.aria-label]="day.label">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
       <h3 class="h6 mb-0">{{ day.label }}</h3>
+      <span class="small text-muted">{{ day.count }} {{ day.count === 1 ? 'item' : 'items' }}</span>
       @if (selecting()) {
         <button type="button" class="btn btn-link btn-sm p-0" (click)="selectDay(day)">
-          Select mine
+          {{ hidden(day) ? 'Select mine shown' : 'Select mine' }}
+        </button>
+      }
+      @if (day.expanded && day.count > day.sample.length) {
+        <button type="button" class="btn btn-link btn-sm p-0 ms-auto" (click)="collapse(day)">
+          Show fewer
         </button>
       }
     </div>
@@ -424,7 +430,33 @@
           }
         </button>
       }
+      @if (hidden(day) > 0) {
+        <button
+          type="button"
+          class="cell more"
+          [disabled]="day.loading"
+          [attr.aria-label]="'Show ' + hidden(day) + ' more from ' + day.label"
+          (click)="expand(day)"
+        >
+          <span class="placeholder-content">
+            @if (day.loading) {
+              <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            } @else {
+              <span class="fs-5 fw-semibold">+{{ hidden(day) }}</span>
+              {{ day.expanded ? 'more' : 'Show all' }}
+            }
+          </span>
+        </button>
+      }
     </div>
+    @if (day.error) {
+      <div class="alert alert-danger d-flex align-items-center gap-2 py-2 mt-2" role="alert">
+        {{ day.error }}
+        <button type="button" class="btn btn-sm btn-outline-danger ms-auto" (click)="expand(day)">
+          Retry
+        </button>
+      </div>
+    }
   </section>
 }
 

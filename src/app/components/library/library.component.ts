@@ -12,9 +12,10 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
-import { forkJoin, Subscription } from 'rxjs';
+import { Subscription } from 'rxjs';
 import { apiErrorMessage } from '../../models/api-error.model';
 import {
+  MediaDay,
   MediaDetail,
   MediaFilter,
   MediaSummary,
@@ -27,10 +28,14 @@ import { MediaService } from '../../services/media.service';
 import { TagService } from '../../services/tag.service';
 import { UploadQueueService } from '../../services/upload-queue.service';
 import { isIsoDate } from '../../shared/dates';
-import { formatDay, formatDuration, formatMonth, localDayKey } from '../../shared/format';
+import { formatDate, formatDuration, formatMonth } from '../../shared/format';
 import { MediaViewerComponent } from '../media-viewer/media-viewer.component';
 
-const PAGE_SIZE = 60;
+/** Days per request while scrolling, and how many of each day's items are shown before "more". */
+const DAYS_PER_PAGE = 10;
+const SAMPLE_SIZE = 8;
+/** Items per request when a day is expanded (the server's maximum). */
+const DAY_PAGE_SIZE = 100;
 /** How often items still processing are re-checked. */
 const PROCESSING_POLL_MS = 4000;
 
@@ -71,15 +76,42 @@ function filterToParams(f: MediaFilter): Record<string, string | null> {
   };
 }
 
-interface DayGroup {
-  key: string;
+/**
+ * One day on screen: a stable sample of its items until expanded, then the whole day, a page at a time. Keeping
+ * the sample means a long day costs 8 thumbnails, not hundreds, until someone asks for it.
+ */
+export interface LibraryDay {
+  date: string;
   label: string;
+  count: number;
+  /** What /media/days sent, to go back to when collapsing. */
+  sample: MediaSummary[];
   items: MediaSummary[];
+  expanded: boolean;
+  /** Next page of the expanded day; null once all of it is loaded. */
+  cursor: string | null;
+  loading: boolean;
+  error: string | null;
+}
+
+function toLibraryDay(day: MediaDay): LibraryDay {
+  return {
+    date: day.date,
+    label: formatDate(day.date),
+    count: day.count,
+    sample: day.items,
+    items: day.items,
+    expanded: false,
+    cursor: null,
+    loading: false,
+    error: null,
+  };
 }
 
 /**
- * Home page: everything the user can see, newest first, grouped by day, with filters in the URL, endless
- * scrolling (keyset pages), a full-screen viewer and bulk tagging of the user's own items.
+ * Home page: everything the user can see, newest day first. Each day shows a few of its items and expands on
+ * request; days load as the user scrolls. Filters live in the URL; a full-screen viewer and bulk tagging of the
+ * user's own items.
  */
 @Component({
   selector: 'app-library',
@@ -104,7 +136,9 @@ export class LibraryComponent implements OnInit {
     Object.values(filterToParams(this.filter())).some((v) => v !== null),
   );
 
-  readonly items = signal<MediaSummary[]>([]);
+  readonly days = signal<LibraryDay[]>([]);
+  /** Everything on screen, in order: what the viewer steps through and the status refresh watches. */
+  readonly items = computed(() => this.days().flatMap((d) => d.items));
   readonly nextCursor = signal<string | null>(null);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
@@ -144,19 +178,6 @@ export class LibraryComponent implements OnInit {
   /** Uploads finished since this list was loaded. */
   readonly newUploads = signal(0);
 
-  readonly days = computed<DayGroup[]>(() => {
-    const groups: DayGroup[] = [];
-    for (const item of this.items()) {
-      const key = localDayKey(item.takenAt);
-      const last = groups.at(-1);
-      if (last?.key === key) {
-        last.items.push(item);
-      } else {
-        groups.push({ key, label: formatDay(item.takenAt), items: [item] });
-      }
-    }
-    return groups;
-  });
   readonly tagNames = computed(() => new Map(this.tags().map((t) => [t.id, t.name])));
 
   // Viewer
@@ -324,7 +345,21 @@ export class LibraryComponent implements OnInit {
 
   private removeTrashed(ids: string[]): void {
     const gone = new Set(ids);
-    this.items.update((items) => items.filter((i) => !gone.has(i.id)));
+    this.days.update((days) =>
+      days
+        .map((d) => {
+          const removed = d.items.filter((i) => gone.has(i.id)).length;
+          return removed === 0
+            ? d
+            : {
+                ...d,
+                count: d.count - removed,
+                items: d.items.filter((i) => !gone.has(i.id)),
+                sample: d.sample.filter((i) => !gone.has(i.id)),
+              };
+        })
+        .filter((d) => d.count > 0),
+    );
     this.trashed.set(ids);
     if (this.items().length === 0) {
       this.loadMore();
@@ -352,22 +387,97 @@ export class LibraryComponent implements OnInit {
   }
 
   onChanged(detail: MediaDetail): void {
-    this.items.update((items) =>
-      items.map((i) =>
-        i.id === detail.id
-          ? {
-              ...i,
-              title: detail.title,
-              takenAt: detail.takenAt,
-              ownerId: detail.owner.id,
-              mine: detail.mine,
-              status: detail.status,
-              thumbUrl: detail.thumbUrl,
-              width: detail.width,
-              height: detail.height,
-            }
-          : i,
-      ),
+    this.replaceItems(
+      new Map([
+        [
+          detail.id,
+          (i: MediaSummary) => ({
+            ...i,
+            title: detail.title,
+            takenAt: detail.takenAt,
+            ownerId: detail.owner.id,
+            mine: detail.mine,
+            status: detail.status,
+            thumbUrl: detail.thumbUrl,
+            width: detail.width,
+            height: detail.height,
+          }),
+        ],
+      ]),
+    );
+  }
+
+  // --- days ---
+
+  /** Loads the whole day (first page) in place of its sample, or the next page of it. */
+  expand(day: LibraryDay): void {
+    if (day.loading) {
+      return;
+    }
+    const more = day.expanded;
+    this.patchDay(day.date, () => ({ loading: true, error: null }));
+    this.mediaService
+      .getPage(
+        { ...this.filter(), from: day.date, to: day.date },
+        more ? day.cursor : null,
+        DAY_PAGE_SIZE,
+      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) =>
+          this.patchDay(day.date, (d) => ({
+            items: more ? [...d.items, ...page.items] : page.items,
+            expanded: true,
+            cursor: page.nextCursor,
+            loading: false,
+          })),
+        error: (err) =>
+          this.patchDay(day.date, () => ({
+            loading: false,
+            error: apiErrorMessage(err, 'Failed to load the rest of this day.'),
+          })),
+      });
+  }
+
+  /** Back to the sample (keeps the page short after looking through a big day). */
+  collapse(day: LibraryDay): void {
+    this.patchDay(day.date, (d) => ({
+      items: d.sample,
+      expanded: false,
+      cursor: null,
+      error: null,
+    }));
+  }
+
+  /** How many of the day's items aren't on screen. */
+  hidden(day: LibraryDay): number {
+    return Math.max(0, day.count - day.items.length);
+  }
+
+  private patchDay(date: string, change: (day: LibraryDay) => Partial<LibraryDay>): void {
+    this.days.update((days) => days.map((d) => (d.date === date ? { ...d, ...change(d) } : d)));
+  }
+
+  /** Applies changes by id wherever the item appears (shown items and the kept sample). */
+  private replaceItems(changes: Map<string, (item: MediaSummary) => MediaSummary>): void {
+    const apply = (list: MediaSummary[]) => {
+      let touched = false;
+      const next = list.map((i) => {
+        const change = changes.get(i.id);
+        if (!change) {
+          return i;
+        }
+        touched = true;
+        return change(i);
+      });
+      return touched ? next : list;
+    };
+    this.days.update((days) =>
+      days.map((d) => {
+        const items = apply(d.items);
+        const sample = apply(d.sample);
+        return items === d.items && sample === d.sample ? d : { ...d, items, sample };
+      }),
     );
   }
 
@@ -405,7 +515,7 @@ export class LibraryComponent implements OnInit {
     });
   }
 
-  selectDay(day: DayGroup): void {
+  selectDay(day: LibraryDay): void {
     this.selected.update((current) => {
       const next = new Set(current);
       day.items.filter((i) => i.mine).forEach((i) => next.add(i.id));
@@ -453,7 +563,7 @@ export class LibraryComponent implements OnInit {
 
   private reload(filter: MediaFilter, from: TimelineMonth | null = null): void {
     this.startMonth.set(from);
-    this.items.set([]);
+    this.days.set([]);
     this.nextCursor.set(null);
     this.loaded.set(false);
     this.newUploads.set(0);
@@ -466,11 +576,12 @@ export class LibraryComponent implements OnInit {
     this.loading.set(true);
     this.error.set(null);
     this.pageRequest = this.mediaService
-      .getPage(filter, cursor, PAGE_SIZE)
+      .getDays(filter, cursor, DAYS_PER_PAGE, SAMPLE_SIZE)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {
-          this.items.update((items) => [...items, ...page.items]); // reload() empties the list
+          // reload() empties the list
+          this.days.update((days) => [...days, ...page.days.map(toLibraryDay)]);
           this.nextCursor.set(page.nextCursor);
           this.loading.set(false);
           this.loaded.set(true);
@@ -486,21 +597,27 @@ export class LibraryComponent implements OnInit {
   /** "1:05" or "1:02:03" for a video's length. */
   readonly formatDuration = formatDuration;
 
-  /** Items that were still importing or processing get their thumbnails as soon as they are ready. */
+  /**
+   * Items that were still importing or processing get their thumbnails as soon as they are ready: one request for
+   * up to 100 of them, rather than one per item.
+   */
   private refreshProcessing(): void {
-    const processing = this.items()
-      .filter((i) => i.status === 'PROCESSING' || i.status === 'IMPORTING')
-      .slice(0, 10);
-    if (processing.length === 0) {
+    const ids = [
+      ...new Set(
+        this.items()
+          .filter((i) => PENDING_STATUSES.includes(i.status))
+          .map((i) => i.id),
+      ),
+    ].slice(0, 100);
+    if (ids.length === 0) {
       return;
     }
-    forkJoin(processing.map((i) => this.mediaService.getMedia(i.id)))
+    this.mediaService
+      .getSummaries(ids)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (details) =>
-          details
-            .filter((d) => !PENDING_STATUSES.includes(d.status))
-            .forEach((d) => this.onChanged(d)),
+        // Also shows an import moving on to processing.
+        next: (summaries) => this.replaceItems(new Map(summaries.map((s) => [s.id, () => s]))),
         error: () => {}, // try again on the next tick
       });
   }
