@@ -129,6 +129,7 @@ export function scan(id: number, overrides: Partial<Scan> = {}): Scan {
     targetOwner: { id: 2, displayName: 'Alice' },
     filesFound: 4,
     filesProcessed: 4,
+    reading: null,
     classifications: { NEW: 2, IN_LIBRARY: 1, DUPLICATE_IN_SCAN: 1, UNSUPPORTED: 0, ERROR: 0 },
     newBytes: 2_000_000,
     imports: { queued: 0, uploading: 0, imported: 0, withoutPreview: 0, failed: 0 },

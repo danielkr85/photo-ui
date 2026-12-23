@@ -17,6 +17,13 @@ export const SCAN_CLASSIFICATIONS: readonly ScanClassification[] = [
   'ERROR',
 ];
 
+export interface ScanReading {
+  path: string;
+  bytesRead: number;
+  size: number;
+  startedAt: string;
+}
+
 /** A scan and its tallies (photo-service ScanResponseDto). */
 export interface Scan {
   id: number;
@@ -29,6 +36,11 @@ export interface Scan {
   targetOwner: { id: number; displayName: string };
   filesFound: number;
   filesProcessed: number;
+  /**
+   * The file a running server or S3 scan is reading to hash it, or null. Every file is read in full, so one
+   * large file can hold filesProcessed still for minutes.
+   */
+  reading: ScanReading | null;
   /** Every classification is present. */
   classifications: Record<ScanClassification, number>;
   /** Total size of the NEW items. */

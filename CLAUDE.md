@@ -43,7 +43,7 @@ src/app/
 │                        library (home: grid, filters, bulk tags), media-viewer (overlay used by library),
 │                        timeline-scrubber (the library's month rail),
 │                        upload, login, profile, admin-users, admin-groups, admin-tags,
-│                        admin-scans (list + start form), admin-scan (one scan's report and imports),
+│                        admin-scans (list + start form), admin-scan (one scan's report, imports and the file being read),
 │                        trash, admin-jobs (queue stats, failed/waiting/running/done, attempt details),
 │                        admin-usage (cloud usage, cost estimates, editable prices), admin-similar (near-duplicates)
 ├── services/            all HTTP calls; one service per backend resource (AdminUserService in user.service.ts,

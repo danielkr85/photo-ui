@@ -72,10 +72,31 @@ export class AdminScanComponent implements OnInit {
     if (h && h.state === 'hashing') {
       return h.total ? Math.round((100 * h.done) / h.total) : 0;
     }
-    return s && s.filesFound
-      ? Math.min(100, Math.round((100 * s.filesProcessed) / s.filesFound))
-      : 0;
+    if (!s || !s.filesFound) {
+      return 0;
+    }
+    // Count the part of the file being read, so one large file still moves the bar.
+    const partial = s.reading?.size ? s.reading.bytesRead / s.reading.size : 0;
+    return Math.min(100, Math.round((100 * (s.filesProcessed + partial)) / s.filesFound));
   });
+  /** The file being read, how far (percent) and how fast (bytes per second, from the last two polls). */
+  readonly reading = computed(() => {
+    const r = this.scan()?.reading;
+    if (!r) {
+      return null;
+    }
+    const name = r.path.split('/').pop() || r.path;
+    return {
+      name,
+      path: r.path,
+      bytesRead: r.bytesRead,
+      size: r.size,
+      percent: r.size ? Math.min(100, Math.round((100 * r.bytesRead) / r.size)) : 0,
+      rate: this.readRate(),
+    };
+  });
+  private readonly readRate = signal<number | null>(null);
+  private readSample: { path: string; bytes: number; at: number } | null = null;
   /** NEW items on this page that can still be imported. */
   readonly importable = computed(() =>
     this.items().filter(
@@ -275,6 +296,7 @@ export class AdminScanComponent implements OnInit {
     this.scanService.getScan(this.id).subscribe({
       next: (scan) => {
         const before = this.scan();
+        this.sampleReadRate(scan);
         this.scan.set(scan);
         this.loading.set(false);
         // Refresh the list while results arrive or imports progress, and once when the scan ends.
@@ -293,6 +315,23 @@ export class AdminScanComponent implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  private sampleReadRate(scan: Scan): void {
+    const r = scan.reading;
+    const now = Date.now();
+    if (!r) {
+      this.readSample = null;
+      this.readRate.set(null);
+      return;
+    }
+    const last = this.readSample;
+    if (last && last.path === r.path && now > last.at && r.bytesRead >= last.bytes) {
+      this.readRate.set(((r.bytesRead - last.bytes) * 1000) / (now - last.at));
+    } else if (!last || last.path !== r.path) {
+      this.readRate.set(null);
+    }
+    this.readSample = { path: r.path, bytes: r.bytesRead, at: now };
   }
 
   private loadItems(): void {

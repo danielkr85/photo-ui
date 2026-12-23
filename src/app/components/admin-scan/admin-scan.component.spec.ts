@@ -71,6 +71,31 @@ describe('AdminScanComponent', () => {
     expect(component.importable().map((i) => i.id)).toEqual([1]);
   });
 
+  it('shows the file a running scan is reading and counts it in the bar', async () => {
+    const { el, component, fixture } = await load(
+      scan(3, {
+        source: 'S3',
+        status: 'RUNNING',
+        filesFound: 2,
+        filesProcessed: 0,
+        finishedAt: null,
+        reading: {
+          path: 'year=2018/month=12/day=25/big.mp4',
+          bytesRead: 400_000_000,
+          size: 1_000_000_000,
+          startedAt: '2026-12-23T16:00:00Z',
+        },
+      }),
+      [],
+    );
+    expect(el.textContent).toContain('Checked 0 of 2 files.');
+    expect(el.textContent).toMatch(/Reading\s+big\.mp4:/);
+    expect(el.textContent).toContain('(40%)');
+    // Half the bar per file: 0 done plus 40% of the second.
+    expect(component.percent()).toBe(20);
+    fixture.destroy();
+  });
+
   it('imports the selected items of a server scan', async () => {
     const { component } = await load(scan(3), items);
     component.toggle(items[0], true);

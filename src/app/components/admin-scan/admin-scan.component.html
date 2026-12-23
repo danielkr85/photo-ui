@@ -79,6 +79,27 @@
           </p>
         } @else if (s.filesFound) {
           <p class="mb-2">Checked {{ s.filesProcessed }} of {{ s.filesFound }} files.</p>
+          @if (reading(); as r) {
+            <div class="reading mb-2">
+              <p class="small mb-1">
+                Reading <span class="fw-semibold text-break" [title]="r.path">{{ r.name }}</span
+                >: {{ formatBytes(r.bytesRead) }} of {{ formatBytes(r.size) }} ({{ r.percent }}%)
+                @if (r.rate) {
+                  · {{ formatBytes(r.rate) }}/s
+                }
+              </p>
+              <div
+                class="progress reading-bar"
+                role="progressbar"
+                [attr.aria-label]="'Reading ' + r.name"
+                [attr.aria-valuenow]="r.percent"
+                aria-valuemin="0"
+                aria-valuemax="100"
+              >
+                <div class="progress-bar" [style.width.%]="r.percent"></div>
+              </div>
+            </div>
+          }
         } @else {
           <p class="mb-2">Looking for files…</p>
         }

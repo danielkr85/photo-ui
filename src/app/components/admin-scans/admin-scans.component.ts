@@ -154,9 +154,13 @@ export class AdminScansComponent implements OnInit {
 
   progressText(scan: Scan): string {
     if (scan.status === 'RUNNING') {
-      return scan.filesFound
+      const files = scan.filesFound
         ? `${scan.filesProcessed} of ${scan.filesFound} files`
         : `${scan.filesProcessed} files so far`;
+      const r = scan.reading;
+      return r?.size
+        ? `${files}, reading one (${Math.min(100, Math.round((100 * r.bytesRead) / r.size))}%)`
+        : files;
     }
     return `${scan.filesProcessed} files`;
   }
