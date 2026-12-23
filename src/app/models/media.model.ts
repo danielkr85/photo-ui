@@ -28,6 +28,8 @@ export interface MediaSummary {
   ownerId: number;
   mine: boolean;
   thumbUrl: string | null;
+  /** Videos: a short silent clip to play while the pointer rests on the cell; null until made. */
+  clipUrl: string | null;
   /** Trashed items only: when they are removed for good. */
   purgeAt: string | null;
 }

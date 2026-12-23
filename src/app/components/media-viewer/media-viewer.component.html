@@ -1,5 +1,11 @@
-<div class="viewer" role="dialog" aria-modal="true" aria-label="Photo viewer">
-  <div class="stage">
+<div
+  class="viewer"
+  [class.immersive]="immersive()"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Photo viewer"
+>
+  <div class="stage" #stage>
     <button
       #closeButton
       type="button"
@@ -9,10 +15,26 @@
     >
       <i class="bi bi-x-lg"></i>
     </button>
+    <button
+      type="button"
+      class="btn btn-dark btn-sm fullscreen-button"
+      (click)="toggleFullscreen()"
+      [attr.aria-label]="immersive() ? 'Exit full screen' : 'Full screen'"
+      [title]="immersive() ? 'Exit full screen (F)' : 'Full screen (F)'"
+    >
+      <i
+        class="bi"
+        [class.bi-fullscreen]="!immersive()"
+        [class.bi-fullscreen-exit]="immersive()"
+      ></i>
+    </button>
 
     @switch (state().kind) {
       @case ('loading') {
-        <div class="spinner-border text-light" role="status">
+        @if (thumbUrl(); as thumb) {
+          <img class="photo hero" [src]="thumb" alt="" (click)="toggleFullscreen()" />
+        }
+        <div class="spinner-border text-light position-absolute" role="status">
           <span class="visually-hidden">Loading…</span>
         </div>
       }
@@ -27,6 +49,7 @@
       @if (m.type === 'VIDEO' && m.playbackUrl) {
         <!-- Presigned S3 URL: S3 answers range requests, so seeking works. -->
         <video
+          class="hero"
           [src]="m.playbackUrl"
           [poster]="m.previewUrl ?? ''"
           controls
@@ -35,12 +58,24 @@
           [attr.aria-label]="m.title ?? m.originalFilename"
         ></video>
       } @else if (m.previewUrl ?? m.thumbUrl; as src) {
+        <!-- The thumbnail stays underneath until the sharper preview has loaded. Tap: full screen. -->
+        @if (!imageLoaded() && (thumbUrl() ?? m.thumbUrl); as thumb) {
+          <img class="photo hero" [src]="thumb" alt="" (click)="toggleFullscreen()" />
+        }
         @if (!imageLoaded()) {
           <div class="spinner-border text-light position-absolute" role="status">
             <span class="visually-hidden">Loading image…</span>
           </div>
         }
-        <img [src]="src" [alt]="m.title ?? m.originalFilename" (load)="imageLoaded.set(true)" />
+        <img
+          class="photo"
+          [class.hero]="imageLoaded()"
+          [class.loaded]="imageLoaded()"
+          [src]="src"
+          [alt]="m.title ?? m.originalFilename"
+          (load)="imageLoaded.set(true)"
+          (click)="toggleFullscreen()"
+        />
       } @else if (m.status === 'FAILED') {
         <p class="text-light px-4 text-center mb-0">
           <i class="bi bi-exclamation-triangle me-1"></i>No preview: {{ m.processingError }}
@@ -349,16 +384,40 @@
           </a>
         }
         @if (m.canTrash && !m.deletedAt) {
-          <button
-            type="button"
-            class="btn btn-outline-danger btn-sm"
-            [disabled]="trashing() || m.status === 'IMPORTING'"
-            (click)="moveToTrash(m)"
-          >
-            <i class="bi bi-trash me-1"></i>Delete
-          </button>
+          @if (!confirmingTrash()) {
+            <button
+              type="button"
+              class="btn btn-outline-danger btn-sm"
+              [disabled]="trashing() || m.status === 'IMPORTING'"
+              (click)="confirmingTrash.set(true)"
+            >
+              @if (trashing()) {
+                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+              } @else {
+                <i class="bi bi-trash me-1" aria-hidden="true"></i>
+              }
+              Delete
+            </button>
+          }
         }
       </div>
+      @if (confirmingTrash()) {
+        <div class="alert alert-warning py-2 small mt-3 mb-0" role="alert">
+          <p class="mb-2">Move this item to the trash? You can restore it from there.</p>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-danger btn-sm" (click)="moveToTrash(m)">
+              Move to trash
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline-secondary btn-sm"
+              (click)="confirmingTrash.set(false)"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      }
     }
   </aside>
 </div>

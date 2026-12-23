@@ -69,7 +69,11 @@ describe('LibraryComponent', () => {
     };
   }
 
-  afterEach(() => http?.verify());
+  afterEach(() => {
+    // Every new list also loads the timeline (for the scrubber); tests that don't look at it answer it here.
+    http?.match((r) => r.url === `${API}/media/timeline`).forEach((r) => r.flush([]));
+    http?.verify();
+  });
 
   it('reads filters from the URL', () => {
     expect(
@@ -93,7 +97,6 @@ describe('LibraryComponent', () => {
   it('jumps to a month and back', async () => {
     const { fixture, component, el } = setup({ type: 'PHOTO' });
     http.expectOne(`${DAYS}&type=PHOTO`).flush(daysPage([mediaSummary('new')]));
-    component.loadTimeline();
     http.expectOne(`${API}/media/timeline?type=PHOTO`).flush([
       { month: '2022-07', count: 2, cursor: '2022-08-01' },
       { month: '2021-12', count: 5, cursor: '2022-01-01' },
@@ -121,7 +124,13 @@ describe('LibraryComponent', () => {
     component.startSelecting();
     component.toggleSelected(component.items()[0]);
     component.toggleSelected(component.items()[2]);
-    component.trashSelected();
+    await fixture.whenStable();
+    const button = (text: string) =>
+      [...el.querySelectorAll('button')].find((b) => b.textContent!.trim() === text)!;
+    button('Delete').click(); // asks first
+    await fixture.whenStable();
+    expect(el.textContent).toContain('Move 2 items to the trash?');
+    button('Move to trash').click();
     const trash = http.expectOne(`${API}/media/bulk/trash`);
     expect(trash.request.body).toEqual({ mediaIds: ['a', 'c'] });
     trash.flush({ updated: 2 });
@@ -220,6 +229,42 @@ describe('LibraryComponent', () => {
     await fixture.whenStable();
     expect(component.items().map((i) => i.status)).toEqual(['READY', 'READY', 'PROCESSING']);
     expect(component.items()[0].thumbUrl).toContain('derivatives/a/thumb');
+  });
+
+  it('plays a video’s hover clip after the mouse rests on it, and stops when it leaves', async () => {
+    const { fixture, el } = setup();
+    http.expectOne(DAYS).flush(
+      daysPage([
+        mediaSummary('v', {
+          type: 'VIDEO',
+          clipUrl: 'https://bucket.example/derivatives/v/clip.mp4',
+        }),
+        mediaSummary('p'),
+      ]),
+    );
+    await fixture.whenStable();
+    vi.useFakeTimers();
+    try {
+      const [video, photo] = [...el.querySelectorAll<HTMLElement>('.cell')];
+      const enter = (cell: HTMLElement, pointerType: string) =>
+        cell.dispatchEvent(new PointerEvent('pointerenter', { pointerType }));
+      enter(video, 'touch'); // no hover on touch screens
+      enter(photo, 'mouse'); // photos have no clip
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(el.querySelector('video.clip')).toBeNull();
+
+      enter(video, 'mouse');
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(el.querySelector('video.clip')?.getAttribute('src')).toContain('clip.mp4');
+
+      video.dispatchEvent(new PointerEvent('pointerleave'));
+      fixture.detectChanges();
+      expect(el.querySelector('video.clip')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('puts filter changes in the URL and reloads when it changes', async () => {

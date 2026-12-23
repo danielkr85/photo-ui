@@ -18,7 +18,6 @@
       class="btn btn-outline-secondary btn-sm dropdown-toggle"
       data-bs-toggle="dropdown"
       aria-expanded="false"
-      (click)="loadTimeline()"
     >
       <i class="bi bi-calendar3 me-1"></i>Jump to
     </button>
@@ -291,12 +290,31 @@
       <button
         type="button"
         class="btn btn-outline-danger btn-sm ms-md-auto"
-        (click)="trashSelected()"
+        (click)="confirmingTrash.set(true)"
         [disabled]="bulkSaving() || selected().size === 0"
       >
         <i class="bi bi-trash me-1"></i>Delete
       </button>
     </div>
+    @if (confirmingTrash() && selected().size > 0) {
+      <div
+        class="alert alert-warning d-flex flex-wrap align-items-center gap-2 py-2 mb-0"
+        role="alert"
+      >
+        Move {{ selected().size }} {{ selected().size === 1 ? 'item' : 'items' }} to the trash? You
+        can restore them from there.
+        <button type="button" class="btn btn-danger btn-sm ms-auto" (click)="trashSelected()">
+          Move to trash
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-sm"
+          (click)="confirmingTrash.set(false)"
+        >
+          Cancel
+        </button>
+      </div>
+    }
     @if (bulkMessage(); as msg) {
       <div class="alert py-2 mb-0 rounded-top-0" [class]="'alert-' + msg.kind" role="status">
         {{ msg.text }}
@@ -367,7 +385,7 @@
 }
 
 @for (day of days(); track day.date) {
-  <section class="day mb-4" [attr.aria-label]="day.label">
+  <section class="day mb-4" [attr.aria-label]="day.label" [attr.data-date]="day.date">
     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
       <h3 class="h6 mb-0">{{ day.label }}</h3>
       <span class="small text-muted">{{ day.count }} {{ day.count === 1 ? 'item' : 'items' }}</span>
@@ -398,15 +416,32 @@
             (selecting() && !item.mine ? ' (not yours: only the owner can tag it)' : '')
           "
           [title]="selecting() && !item.mine ? 'Only the owner can tag this' : (item.title ?? '')"
+          [attr.data-media-id]="item.id"
           (click)="open(item)"
+          (pointerenter)="startPreview(item, $event)"
+          (pointerleave)="stopPreview()"
         >
           @if (item.thumbUrl) {
             <img [src]="item.thumbUrl" alt="" loading="lazy" decoding="async" />
-          } @else if (item.status === 'FAILED') {
+          }
+          @if (previewing() === item.id && item.clipUrl) {
+            <video
+              class="clip"
+              [src]="item.clipUrl"
+              [muted]="true"
+              muted
+              autoplay
+              loop
+              playsinline
+              disablepictureinpicture
+              aria-hidden="true"
+            ></video>
+          }
+          @if (!item.thumbUrl && item.status === 'FAILED') {
             <span class="placeholder-content">
               <i class="bi bi-exclamation-triangle fs-4" aria-hidden="true"></i>Failed
             </span>
-          } @else {
+          } @else if (!item.thumbUrl) {
             <span class="placeholder-content">
               <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
               {{ item.status === 'IMPORTING' ? 'Importing' : 'Processing' }}
@@ -481,12 +516,21 @@
     [mediaId]="id"
     [hasPrev]="viewIndex() > 0"
     [hasNext]="viewIndex() >= 0 && viewIndex() < items().length - 1"
+    [thumbUrl]="viewIndex() >= 0 ? items()[viewIndex()].thumbUrl : null"
     [allTags]="tags()"
-    (closed)="viewing.set(null)"
+    (closed)="closeViewer()"
     (prev)="step(-1)"
     (next)="step(1)"
     (changed)="onChanged($event)"
     (tagCreated)="onTagCreated($event)"
     (trashed)="onTrashed($event)"
+  />
+}
+
+@if (showScrubber()) {
+  <app-timeline-scrubber
+    [months]="timeline()!"
+    [current]="currentMonth()"
+    (picked)="jumpTo($event)"
   />
 }

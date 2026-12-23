@@ -68,6 +68,7 @@ export function mediaSummary(id: string, overrides: Partial<MediaSummary> = {}):
     ownerId: 2,
     mine: true,
     thumbUrl: `https://bucket.example/derivatives/${id}/thumb.webp?sig=1`,
+    clipUrl: null,
     purgeAt: null,
     ...overrides,
   };

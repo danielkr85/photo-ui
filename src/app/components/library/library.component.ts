@@ -1,4 +1,5 @@
 import {
+  ApplicationRef,
   Component,
   computed,
   DestroyRef,
@@ -30,6 +31,7 @@ import { UploadQueueService } from '../../services/upload-queue.service';
 import { isIsoDate } from '../../shared/dates';
 import { formatDate, formatDuration, formatMonth } from '../../shared/format';
 import { MediaViewerComponent } from '../media-viewer/media-viewer.component';
+import { TimelineScrubberComponent } from '../timeline-scrubber/timeline-scrubber.component';
 
 /** Days per request while scrolling, and how many of each day's items are shown before "more". */
 const DAYS_PER_PAGE = 10;
@@ -115,7 +117,8 @@ function toLibraryDay(day: MediaDay): LibraryDay {
  */
 @Component({
   selector: 'app-library',
-  imports: [RouterLink, MediaViewerComponent],
+  imports: [RouterLink, MediaViewerComponent, TimelineScrubberComponent],
+  host: { '[class.with-scrubber]': 'showScrubber()' },
   templateUrl: './library.component.html',
   styleUrl: './library.component.css',
 })
@@ -127,6 +130,8 @@ export class LibraryComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly appRef = inject(ApplicationRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly params = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
@@ -169,6 +174,10 @@ export class LibraryComponent implements OnInit {
     }
     return years;
   });
+  /** The scrubber needs at least two months to be any use. */
+  readonly showScrubber = computed(() => (this.timeline()?.length ?? 0) > 1);
+  /** yyyy-MM of the day at the top of the screen, for the scrubber's marker. */
+  readonly currentMonth = signal<string | null>(null);
   /** The month the list starts at, or null when it starts at the newest item. */
   readonly startMonth = signal<TimelineMonth | null>(null);
   readonly formatMonth = formatMonth;
@@ -179,6 +188,24 @@ export class LibraryComponent implements OnInit {
   readonly newUploads = signal(0);
 
   readonly tagNames = computed(() => new Map(this.tags().map((t) => [t.id, t.name])));
+
+  /** The video whose hover clip is playing (mouse only: touch has no hover). */
+  readonly previewing = signal<string | null>(null);
+  private previewTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** After a short rest on a video, plays its clip; passing over the grid doesn't start downloads. */
+  startPreview(item: MediaSummary, event: PointerEvent): void {
+    clearTimeout(this.previewTimer);
+    if (event.pointerType !== 'mouse' || item.type !== 'VIDEO' || !item.clipUrl) {
+      return;
+    }
+    this.previewTimer = setTimeout(() => this.previewing.set(item.id), 250);
+  }
+
+  stopPreview(): void {
+    clearTimeout(this.previewTimer);
+    this.previewing.set(null);
+  }
 
   // Viewer
   readonly viewing = signal<string | null>(null);
@@ -192,6 +219,8 @@ export class LibraryComponent implements OnInit {
   readonly selected = signal<ReadonlySet<string>>(new Set());
   readonly bulkTagId = signal<number | null>(null);
   readonly bulkSaving = signal(false);
+  /** Asking "Move N items to the trash?" before a bulk delete. */
+  readonly confirmingTrash = signal(false);
   readonly bulkMessage = signal<{ kind: 'success' | 'danger'; text: string } | null>(null);
 
   private pageRequest: Subscription | null = null;
@@ -202,7 +231,25 @@ export class LibraryComponent implements OnInit {
     // Reload from the first page whenever the filters (URL) change.
     effect(() => {
       const filter = this.filter();
-      untracked(() => this.reload(filter));
+      untracked(() => {
+        this.reload(filter);
+        this.loadTimeline();
+      });
+    });
+    // Which month is at the top of the screen, at most once a frame.
+    let frame = 0;
+    const onScroll = () => {
+      if (!frame) {
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          this.updateCurrentMonth();
+        });
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    this.destroyRef.onDestroy(() => {
+      window.removeEventListener('scroll', onScroll);
+      cancelAnimationFrame(frame);
     });
     // Offer a refresh when uploads finish while the library is open.
     let seen = this.uploadQueue.completed();
@@ -266,9 +313,21 @@ export class LibraryComponent implements OnInit {
 
   refresh(): void {
     this.reload(this.filter());
+    this.loadTimeline();
   }
 
-  /** Loaded when the menu opens, so it always fits the current filters. */
+  private updateCurrentMonth(): void {
+    const sections =
+      this.host.nativeElement.querySelectorAll<HTMLElement>('section.day[data-date]');
+    for (const section of Array.from(sections)) {
+      if (section.getBoundingClientRect().bottom > 80) {
+        this.currentMonth.set(section.dataset['date']!.slice(0, 7));
+        return;
+      }
+    }
+  }
+
+  /** Loaded with every new list, so the scrubber and the menu fit the current filters. */
   loadTimeline(): void {
     this.timeline.set(null);
     this.timelineError.set(false);
@@ -314,6 +373,7 @@ export class LibraryComponent implements OnInit {
   }
 
   trashSelected(): void {
+    this.confirmingTrash.set(false);
     const ids = [...this.selected()];
     this.bulkSaving.set(true);
     this.bulkMessage.set(null);
@@ -373,7 +433,45 @@ export class LibraryComponent implements OnInit {
       this.toggleSelected(item);
       return;
     }
-    this.viewing.set(item.id);
+    this.withHeroTransition(item.id, () => this.viewing.set(item.id), 'open');
+  }
+
+  /** Closes the viewer, shrinking the photo back into its thumbnail. */
+  closeViewer(): void {
+    const id = this.viewing();
+    if (id) {
+      this.withHeroTransition(id, () => this.viewing.set(null), 'close');
+    }
+  }
+
+  /**
+   * Opening or closing the viewer as one motion: the thumbnail and the viewer's photo share the
+   * `media-hero` view-transition name (only one element may hold it at a time), and the browser animates
+   * between them. Without view transitions, or with reduced motion, it just switches.
+   */
+  private withHeroTransition(id: string, update: () => void, direction: 'open' | 'close'): void {
+    const cell = this.host.nativeElement.querySelector<HTMLElement>(
+      `[data-media-id="${CSS.escape(id)}"] img`,
+    );
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!cell || reduced || typeof document.startViewTransition !== 'function') {
+      update();
+      return;
+    }
+    if (direction === 'open') {
+      cell.style.viewTransitionName = 'media-hero';
+    }
+    const transition = document.startViewTransition(() => {
+      if (direction === 'open') {
+        cell.style.viewTransitionName = '';
+      }
+      update();
+      this.appRef.tick(); // zoneless: render now, so the new state is what gets captured
+      if (direction === 'close') {
+        cell.style.viewTransitionName = 'media-hero';
+      }
+    });
+    void transition.finished.finally(() => (cell.style.viewTransitionName = ''));
   }
 
   step(delta: number): void {
@@ -497,6 +595,7 @@ export class LibraryComponent implements OnInit {
 
   stopSelecting(): void {
     this.selecting.set(false);
+    this.confirmingTrash.set(false);
     this.selected.set(new Set());
   }
 
@@ -564,6 +663,7 @@ export class LibraryComponent implements OnInit {
   private reload(filter: MediaFilter, from: TimelineMonth | null = null): void {
     this.startMonth.set(from);
     this.days.set([]);
+    this.currentMonth.set(null);
     this.nextCursor.set(null);
     this.loaded.set(false);
     this.newUploads.set(0);
@@ -582,6 +682,9 @@ export class LibraryComponent implements OnInit {
         next: (page) => {
           // reload() empties the list
           this.days.update((days) => [...days, ...page.days.map(toLibraryDay)]);
+          if (!this.currentMonth() || !cursor) {
+            this.currentMonth.set(page.days[0]?.date.slice(0, 7) ?? null);
+          }
           this.nextCursor.set(page.nextCursor);
           this.loading.set(false);
           this.loaded.set(true);

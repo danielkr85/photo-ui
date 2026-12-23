@@ -1,3 +1,17 @@
+/* Room for the timeline scrubber where the page has no margin beside the content. */
+@media (max-width: 1499.98px) {
+  :host(.with-scrubber) {
+    display: block;
+    padding-right: 2.75rem;
+  }
+}
+
+@media (max-width: 575.98px) {
+  :host(.with-scrubber) {
+    padding-right: 2rem;
+  }
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -37,6 +51,16 @@
   height: 100%;
   object-fit: cover;
   transition: transform 0.15s ease;
+}
+
+/* A video's hover clip, over its thumbnail. */
+.cell .clip {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
 }
 
 .cell:hover img {

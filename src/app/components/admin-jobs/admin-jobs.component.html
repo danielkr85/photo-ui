@@ -134,8 +134,15 @@
             <div class="flex-grow-1 text-break">
               <strong>{{ job.originalFilename }}</strong>
               <div class="small text-body-secondary">
-                {{ job.ownerName }} · {{ job.kind === 'IMPORT' ? 'Import' : 'Processing' }} ·
-                {{ job.attempts }} {{ job.attempts === 1 ? 'attempt' : 'attempts' }} ·
+                {{ job.ownerName }} ·
+                {{
+                  job.kind === 'IMPORT'
+                    ? 'Import'
+                    : job.kind === 'CLIP'
+                      ? 'Hover preview'
+                      : 'Processing'
+                }}
+                · {{ job.attempts }} {{ job.attempts === 1 ? 'attempt' : 'attempts' }} ·
                 {{ formatDateTime(job.updatedAt) }}
                 @if (job.status === 'PENDING' && job.attempts > 0) {
                   · next try {{ formatDateTime(job.runAfter) }}

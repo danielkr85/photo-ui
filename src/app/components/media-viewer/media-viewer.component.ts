@@ -42,7 +42,7 @@ type Load =
 
 /**
  * Full-screen view of one item: the preview, its details, and (for the owner only) metadata and tag editing.
- * Arrow keys move between items, Escape closes.
+ * Arrow keys move between items, Escape (or the browser's Back) closes, F or a tap on the photo toggles full screen.
  */
 @Component({
   selector: 'app-media-viewer',
@@ -62,6 +62,8 @@ export class MediaViewerComponent implements OnInit {
   readonly mediaId = input.required<string>();
   readonly hasPrev = input(false);
   readonly hasNext = input(false);
+  /** The grid's thumbnail, shown at once (and kept under the preview until it has loaded). */
+  readonly thumbUrl = input<string | null>(null);
   /** Every tag, for the tag picker. */
   readonly allTags = input<Tag[]>([]);
 
@@ -94,6 +96,10 @@ export class MediaViewerComponent implements OnInit {
   readonly newTag = signal('');
   readonly imageLoaded = signal(false);
   readonly trashing = signal(false);
+  /** Asking "Move to trash?" before deleting. */
+  readonly confirmingTrash = signal(false);
+  /** Full screen: the photo alone. The browser's own full screen where it allows it, else the page's. */
+  readonly immersive = signal(false);
   readonly actionError = signal<string | null>(null);
   /** Users to choose a new owner from (admins); null until asked for. */
   readonly ownerChoices = signal<User[] | null>(null);
@@ -132,6 +138,9 @@ export class MediaViewerComponent implements OnInit {
   private initialTakenAt = '';
 
   private readonly closeButton = viewChild<ElementRef<HTMLButtonElement>>('closeButton');
+  private readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
+  /** Set when the browser's Back closed the viewer, so it doesn't go back a second time. */
+  private poppedByBrowser = false;
 
   constructor() {
     // toObservable needs the injection context; it emits once inputs are set.
@@ -162,6 +171,7 @@ export class MediaViewerComponent implements OnInit {
         this.newTag.set('');
         this.actionError.set(null);
         this.ownerChoices.set(null);
+        this.confirmingTrash.set(false);
       });
   }
 
@@ -169,7 +179,49 @@ export class MediaViewerComponent implements OnInit {
     queueMicrotask(() => this.closeButton()?.nativeElement.focus());
     // The page behind must not scroll while the viewer covers it.
     document.body.classList.add('overflow-hidden');
-    this.destroyRef.onDestroy(() => document.body.classList.remove('overflow-hidden'));
+    // An entry of its own in the history, so Back (or a phone's back gesture) closes the viewer instead of
+    // leaving the page. Same URL: the router ignores it.
+    history.pushState({ ...history.state, photoViewer: true }, '');
+    this.destroyRef.onDestroy(() => {
+      document.body.classList.remove('overflow-hidden');
+      if (document.fullscreenElement) {
+        void document.exitFullscreen().catch(() => {});
+      }
+      // Closed another way (button, Escape, trash): drop the entry, unless the page has navigated since.
+      if (!this.poppedByBrowser && history.state?.photoViewer) {
+        history.back();
+      }
+    });
+  }
+
+  @HostListener('window:popstate')
+  onBack(): void {
+    this.poppedByBrowser = true;
+    this.closed.emit();
+  }
+
+  @HostListener('document:fullscreenchange')
+  onFullscreenChange(): void {
+    // Leaving the browser's full screen (Escape, swipe) leaves ours too.
+    if (!document.fullscreenElement) {
+      this.immersive.set(false);
+    }
+  }
+
+  toggleFullscreen(): void {
+    if (this.immersive()) {
+      this.immersive.set(false);
+      if (document.fullscreenElement) {
+        void document.exitFullscreen().catch(() => {});
+      }
+      return;
+    }
+    this.immersive.set(true);
+    // iPhones have no element full screen: the page's own (photo only, panel hidden) still applies.
+    const stage = this.stage()?.nativeElement;
+    if (stage?.requestFullscreen) {
+      void stage.requestFullscreen().catch(() => {});
+    }
   }
 
   @HostListener('document:keydown', ['$event'])
@@ -180,7 +232,13 @@ export class MediaViewerComponent implements OnInit {
       return;
     }
     if (event.key === 'Escape') {
-      this.closed.emit();
+      if (this.immersive()) {
+        this.toggleFullscreen();
+      } else {
+        this.closed.emit();
+      }
+    } else if ((event.key === 'f' || event.key === 'F') && !event.ctrlKey && !event.metaKey) {
+      this.toggleFullscreen();
     } else if (event.key === 'ArrowLeft' && this.hasPrev()) {
       this.prev.emit();
     } else if (event.key === 'ArrowRight' && this.hasNext()) {
@@ -267,8 +325,9 @@ export class MediaViewerComponent implements OnInit {
     return tag.sharedWith.map((g) => g.name).join(', ');
   }
 
-  /** No confirmation: the library offers to undo it, and the trash keeps it for weeks. */
+  /** After "Move to trash?" was confirmed; the library still offers Undo. */
   moveToTrash(media: MediaDetail): void {
+    this.confirmingTrash.set(false);
     this.trashing.set(true);
     this.actionError.set(null);
     this.mediaService.trash([media.id]).subscribe({

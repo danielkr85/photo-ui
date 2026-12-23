@@ -38,7 +38,11 @@ describe('MediaViewerComponent', () => {
 
   it('shows the preview, camera details and a download link', async () => {
     const { el } = await open(mediaDetail('m1'));
-    expect(el.querySelector('img')?.getAttribute('src')).toContain('preview.webp');
+    // The thumbnail shows at once; the preview loads over it.
+    expect(el.querySelector('img.hero')?.getAttribute('src')).toContain('thumb.webp');
+    expect(el.querySelector('img[alt="m1.jpg"], img:not([alt=""])')?.getAttribute('src')).toContain(
+      'preview.webp',
+    );
     expect(el.textContent).toContain('Apple iPhone 13');
     expect(el.textContent).toContain('ƒ/1.6 · 1/1124 s · 5.1 mm · ISO 50');
     expect(el.querySelector('a[href*="originals/m1"]')?.textContent).toContain('Download original');
@@ -116,6 +120,72 @@ describe('MediaViewerComponent', () => {
     const req = http.expectOne(`${API}/media/m1/tags`);
     expect(req.request.body).toEqual({ tagIds: [2] });
     req.flush(mediaDetail('m1', { tags: [tag(2, 'Family')] }));
+  });
+
+  it('asks before moving the item to the trash', async () => {
+    const { fixture, component, el } = await open(mediaDetail('m1'));
+    const trashed = vi.fn();
+    component.trashed.subscribe(trashed);
+    const button = (text: string) =>
+      [...el.querySelectorAll('button')].find((b) => b.textContent!.trim() === text)!;
+
+    button('Delete').click();
+    await fixture.whenStable();
+    expect(el.textContent).toContain('Move this item to the trash?');
+    button('Cancel').click();
+    await fixture.whenStable();
+    expect(el.textContent).not.toContain('Move this item to the trash?');
+
+    button('Delete').click();
+    await fixture.whenStable();
+    button('Move to trash').click();
+    const req = http.expectOne(`${API}/media/bulk/trash`);
+    expect(req.request.body).toEqual({ mediaIds: ['m1'] });
+    req.flush({ updated: 1 });
+    expect(trashed).toHaveBeenCalledWith(expect.objectContaining({ id: 'm1' }));
+  });
+
+  it('closes on the browser Back, and drops its history entry when closed otherwise', async () => {
+    const push = vi.spyOn(history, 'pushState');
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    const { fixture, component } = await open(mediaDetail('m1'));
+    expect(push).toHaveBeenCalledWith(expect.objectContaining({ photoViewer: true }), '');
+    const closed = vi.fn();
+    component.closed.subscribe(closed);
+
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(closed).toHaveBeenCalled();
+    fixture.destroy();
+    expect(back).not.toHaveBeenCalled(); // Back already left the entry
+
+    const second = await open(mediaDetail('m2'));
+    second.fixture.destroy(); // closed with the button or Escape
+    expect(back).toHaveBeenCalledTimes(1);
+    push.mockRestore();
+    back.mockRestore();
+    history.replaceState(null, '');
+  });
+
+  it('toggles full screen with F or a tap, and Escape leaves it before closing', async () => {
+    const { fixture, component, el } = await open(mediaDetail('m1'));
+    const closed = vi.fn();
+    component.closed.subscribe(closed);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f' }));
+    await fixture.whenStable();
+    expect(el.querySelector('.viewer')!.classList).toContain('immersive');
+    expect(el.querySelector('[aria-label="Exit full screen"]')).not.toBeNull();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await fixture.whenStable();
+    expect(el.querySelector('.viewer')!.classList).not.toContain('immersive');
+    expect(closed).not.toHaveBeenCalled();
+
+    el.querySelector<HTMLImageElement>('img.photo')!.click();
+    expect(component.immersive()).toBe(true);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(closed).toHaveBeenCalledTimes(1);
   });
 
   it('explains a 404', async () => {

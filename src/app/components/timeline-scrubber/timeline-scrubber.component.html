@@ -1,0 +1,32 @@
+<div
+  #rail
+  class="rail"
+  [class.dragging]="dragging()"
+  role="slider"
+  tabindex="0"
+  aria-label="Timeline: pick a month to jump to"
+  aria-orientation="vertical"
+  [attr.aria-valuetext]="(hover() ?? currentMark()) ? label((hover() ?? currentMark())!) : null"
+  (pointerdown)="onPointerDown($event)"
+  (pointermove)="onPointerMove($event)"
+  (pointerup)="onPointerUp($event)"
+  (pointercancel)="dragging.set(false); hover.set(null)"
+  (pointerleave)="onPointerLeave()"
+  (keydown)="onKey($event)"
+  (blur)="hover.set(null)"
+>
+  @for (mark of marks(); track mark.month.month) {
+    @if (mark.year) {
+      <span class="year" [style.top.px]="mark.y">{{ mark.year }}</span>
+    } @else if (mark.dot) {
+      <span class="dot" [style.top.px]="mark.y" aria-hidden="true"></span>
+    }
+  }
+  @if (currentMark(); as mark) {
+    <span class="position" [style.top.px]="mark.y" aria-hidden="true"></span>
+  }
+  @if (hover(); as mark) {
+    <span class="bubble" [style.top.px]="mark.y" aria-hidden="true">{{ label(mark) }}</span>
+    <span class="line" [style.top.px]="mark.y" aria-hidden="true"></span>
+  }
+</div>

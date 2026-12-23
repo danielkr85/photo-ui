@@ -17,11 +17,37 @@
   background: #111;
 }
 
-.stage img,
 .stage video {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+}
+
+/* Thumbnail and preview stacked, both filling the stage: the preview fades in over the thumbnail. */
+.stage .photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+
+.stage .photo:not(.loaded):not(.hero) {
+  opacity: 0;
+}
+
+.stage .photo.loaded {
+  transition: opacity 0.2s ease;
+}
+
+.immersive .stage .photo {
+  cursor: zoom-out;
+}
+
+/* The element that grows out of (and back into) the grid's thumbnail. */
+.hero {
+  view-transition-name: media-hero;
 }
 
 .stage-button {
@@ -50,11 +76,33 @@
   right: 0.75rem;
 }
 
-.close-button {
+.close-button,
+.fullscreen-button {
   position: absolute;
   top: 0.75rem;
   left: 0.75rem;
   z-index: 1;
+}
+
+.fullscreen-button {
+  left: auto;
+  right: 0.75rem;
+}
+
+/* The page's own full screen (also behind the browser's): the photo alone. */
+.viewer.immersive {
+  grid-template-columns: 1fr;
+  grid-template-rows: 100dvh;
+  overflow: hidden;
+}
+
+.immersive .panel {
+  display: none;
+}
+
+.stage:fullscreen {
+  width: 100vw;
+  height: 100vh;
 }
 
 .panel {

@@ -41,6 +41,7 @@ work done.
 src/app/
 ├── components/<name>/   one folder per component: .ts + .html (+ .css only if it has styles, + .spec.ts)
 │                        library (home: grid, filters, bulk tags), media-viewer (overlay used by library),
+│                        timeline-scrubber (the library's month rail),
 │                        upload, login, profile, admin-users, admin-groups, admin-tags,
 │                        admin-scans (list + start form), admin-scan (one scan's report and imports),
 │                        trash, admin-jobs (queue stats, failed/waiting/running/done, attempt details),
@@ -68,7 +69,12 @@ Library filters live in the URL query (`q`, `type`, `from`, `to`, `tags`, `tagMo
 the user scrolls), each showing a stable sample of 8 items and a "+N" tile that loads the whole day
 (`/media?from=day&to=day`, 100 per page) and "Show fewer" to go back. Items still processing are refreshed with one
 `/media/summaries` call every 4 s. Day sections use `content-visibility: auto`. "Jump to" loads `/media/timeline`
-when opened and restarts the list from the chosen month's day cursor (not in the URL).
+when opened and restarts the list from the chosen month's day cursor (not in the URL); the same timeline feeds the
+`timeline-scrubber` rail on the right (loaded with every new list; drag, click or arrow keys pick a month).
+Video cells play their `clipUrl` while a mouse rests on them. The viewer shows the grid's thumbnail at once and fades
+the preview in over it; opening and closing animate with view transitions (`media-hero`, set on one element at a
+time). It pushes a history entry so Back closes it, and has a full screen mode (F, the button or a tap on the photo;
+the browser's own full screen where available, the page's otherwise).
 
 ## Core Non-Negotiables
 
@@ -107,7 +113,8 @@ when opened and restarts the list from the chosen month's day cursor (not in the
 ### Sharing model (mirror the backend; the server enforces it anyway)
 - A user sees: their own items, everything if ADMIN, and items carrying a tag granted to one of their groups.
 - Only an item's owner edits its tags and metadata. Hide or disable those controls for everyone else.
-- The owner and admins delete (`canTrash`). Deleting only moves to the trash, so it asks no confirmation and offers Undo.
+- The owner and admins delete (`canTrash`). Deleting moves to the trash: it asks for confirmation in place (no
+  `confirm()` dialogs) and still offers Undo.
 - Admins manage users, groups (members replaced as a whole), and tag → group grants.
 
 ### Errors and UX
