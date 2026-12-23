@@ -3,7 +3,7 @@ export const environment = {
   apiUrl: '/api/v1',
   /**
    * OAuth Web client ID (same value as the backend's APP_GOOGLE_CLIENT_ID). Empty hides "Sign in with Google".
-   * Use a client created for the photos origins (see ../photo-service/docs/google-sign-in.md).
+   * The album has its own client, separate from the finances app (see ../photo-service/docs/google-sign-in.md).
    */
-  googleClientId: '',
+  googleClientId: '396587675978-6mojh0r19r311e8unife79ep3r160ra2.apps.googleusercontent.com',
 };

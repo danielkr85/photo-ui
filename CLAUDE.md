@@ -14,8 +14,8 @@ the backend code disagree, the code wins. Before adding or changing a model fiel
   Bootstrap 5.3 + Bootstrap Icons · Vitest (via `@angular/build:unit-test`) · Prettier
 - **API**: `environment.apiUrl` — `/api/v1` in production (same origin: the shared edge Caddy routes `/api/*` to the
   backend), `http://localhost:8080/api/v1` in development (backend CORS allows `:4200`).
-- **Google sign-in**: `environment.googleClientId` is empty until a photos OAuth client exists (empty hides the
-  button); see `../photo-service/docs/google-sign-in.md`.
+- **Google sign-in**: `environment.googleClientId` is the album's own OAuth client and must equal the
+  backend's `APP_GOOGLE_CLIENT_ID` (empty hides the button); see `../photo-service/docs/google-sign-in.md`.
 - **Deployment**: `Dockerfile` builds the bundle and serves it with Caddy on :80 (`docker/Caddyfile`: SPA fallback,
   `no-cache` on `index.html`, immutable hashed bundles). The edge proxy (`edge/sites/photos.caddy`) sets a strict
   CSP (`script-src 'self'`): **no inline scripts or event handlers** in `index.html`. Media will load from the S3
