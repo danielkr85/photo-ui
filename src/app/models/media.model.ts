@@ -27,11 +27,22 @@ export interface MediaSummary {
   title: string | null;
   ownerId: number;
   mine: boolean;
+  /** Marked by the owner: covered until the viewer enters their PIN. */
+  sensitive: boolean;
+  /** Sensitive and sent without the PIN: `title`, `thumbUrl` and `clipUrl` are null. */
+  locked: boolean;
   thumbUrl: string | null;
   /** Videos: a short silent clip to play while the pointer rests on the cell; null until made. */
   clipUrl: string | null;
   /** Trashed items only: when they are removed for good. */
   purgeAt: string | null;
+}
+
+/** A sensitive item as the server sends it while locked, for covering one that was loaded while unlocked. */
+export function covered(item: MediaSummary): MediaSummary {
+  return item.sensitive && !item.locked
+    ? { ...item, locked: true, title: null, thumbUrl: null, clipUrl: null }
+    : item;
 }
 
 export interface MediaPage {
@@ -51,6 +62,7 @@ export interface MediaDetail {
   canEdit: boolean;
   /** Owner or admin: may move it to the trash and restore it. */
   canTrash: boolean;
+  sensitive: boolean;
   deletedAt: string | null;
   purgeAt: string | null;
   originalFilename: string;
@@ -102,6 +114,8 @@ export interface MediaFilter {
   /** Exact camera model (see MediaFacets). */
   camera?: string;
   hasLocation?: boolean;
+  /** Only items marked as sensitive. */
+  sensitive?: boolean;
   /** List the trash instead of the library. */
   trash?: boolean;
 }
@@ -145,7 +159,9 @@ export interface SimilarPhotos {
 
 export interface SimilarPhoto {
   id: string;
-  originalFilename: string;
+  /** Sensitive and sent without the PIN: the names and `thumbUrl` are null. */
+  locked: boolean;
+  originalFilename: string | null;
   title: string | null;
   sizeBytes: number;
   mimeType: string;

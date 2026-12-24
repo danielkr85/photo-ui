@@ -1,9 +1,12 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { apiErrorMessage } from '../../models/api-error.model';
 import { MediaSummary } from '../../models/media.model';
 import { AuthService } from '../../services/auth.service';
 import { MediaService } from '../../services/media.service';
+import { SensitiveService } from '../../services/sensitive.service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -18,13 +21,31 @@ export class TrashComponent implements OnInit {
   protected readonly auth = inject(AuthService);
   private readonly mediaService = inject(MediaService);
 
+  protected readonly sensitive = inject(SensitiveService);
+  private request: Subscription | null = null;
+
   readonly items = signal<MediaSummary[]>([]);
+  readonly hasLocked = computed(() => this.items().some((i) => i.locked));
   readonly nextCursor = signal<string | null>(null);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly message = signal<string | null>(null);
   readonly selected = signal<ReadonlySet<string>>(new Set());
   readonly restoring = signal(false);
+
+  constructor() {
+    // Locked or unlocked: what was loaded shows too much or too little.
+    this.sensitive.changes.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.items.set([]);
+      this.selected.set(new Set());
+      this.load(null);
+    });
+  }
+
+  /** Asks for the PIN; the list then loads again. */
+  unlock(): void {
+    this.sensitive.whenUnlocked(() => {});
+  }
 
   ngOnInit(): void {
     this.load(null);
@@ -78,7 +99,8 @@ export class TrashComponent implements OnInit {
   private load(cursor: string | null): void {
     this.loading.set(true);
     this.error.set(null);
-    this.mediaService.getPage({ trash: true }, cursor).subscribe({
+    this.request?.unsubscribe();
+    this.request = this.mediaService.getPage({ trash: true }, cursor).subscribe({
       next: (page) => {
         this.items.update((items) => (cursor ? [...items, ...page.items] : page.items));
         this.nextCursor.set(page.nextCursor);

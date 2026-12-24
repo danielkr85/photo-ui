@@ -25,6 +25,7 @@ import { Tag, TAG_NAME_MAX_LENGTH } from '../../models/tag.model';
 import { User } from '../../models/user.model';
 import { AuthService } from '../../services/auth.service';
 import { AdminMediaService, MediaService } from '../../services/media.service';
+import { SensitiveService } from '../../services/sensitive.service';
 import { TagService } from '../../services/tag.service';
 import { AdminUserService } from '../../services/user.service';
 import { applyServerErrors, serverError } from '../../shared/form-errors';
@@ -38,7 +39,10 @@ import {
 } from '../../shared/format';
 
 type Load =
-  { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'loaded'; media: MediaDetail };
+  | { kind: 'loading' }
+  | { kind: 'locked' }
+  | { kind: 'error'; message: string }
+  | { kind: 'loaded'; media: MediaDetail };
 
 /**
  * Full-screen view of one item: the preview, its details, and (for the owner only) metadata and tag editing.
@@ -57,6 +61,7 @@ export class MediaViewerComponent implements OnInit {
   private readonly adminUserService = inject(AdminUserService);
   protected readonly auth = inject(AuthService);
   private readonly tagService = inject(TagService);
+  private readonly sensitive = inject(SensitiveService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly mediaId = input.required<string>();
@@ -83,7 +88,15 @@ export class MediaViewerComponent implements OnInit {
   readonly titleMax = MEDIA_TITLE_MAX_LENGTH;
   readonly tagNameMax = TAG_NAME_MAX_LENGTH;
 
-  readonly state = signal<Load>({ kind: 'loading' });
+  private readonly load = signal<Load>({ kind: 'loading' });
+  /** What to show: a sensitive item is covered as soon as the lock is back on. */
+  readonly state = computed<Load>(() => {
+    const load = this.load();
+    return load.kind === 'loaded' && load.media.sensitive && !this.sensitive.unlocked()
+      ? { kind: 'locked' }
+      : load;
+  });
+  private readonly reloads = signal(0);
   readonly media = computed(() => {
     const s = this.state();
     return s.kind === 'loaded' ? s.media : null;
@@ -100,6 +113,7 @@ export class MediaViewerComponent implements OnInit {
   readonly confirmingTrash = signal(false);
   /** Full screen: the photo alone. The browser's own full screen where it allows it, else the page's. */
   readonly immersive = signal(false);
+  readonly markingSensitive = signal(false);
   readonly actionError = signal<string | null>(null);
   /** Users to choose a new owner from (admins); null until asked for. */
   readonly ownerChoices = signal<User[] | null>(null);
@@ -144,27 +158,31 @@ export class MediaViewerComponent implements OnInit {
 
   constructor() {
     // toObservable needs the injection context; it emits once inputs are set.
-    toObservable(this.mediaId)
+    toObservable(computed(() => ({ id: this.mediaId(), reloads: this.reloads() })))
       .pipe(
-        switchMap((id) =>
+        switchMap(({ id }) =>
           this.mediaService.getMedia(id).pipe(
             map((media): Load => ({ kind: 'loaded', media })),
-            catchError((err) =>
-              of<Load>({
+            catchError((err) => {
+              if (err?.status === 423) {
+                this.sensitive.lock(); // the server says the unlock is over
+                return of<Load>({ kind: 'locked' });
+              }
+              return of<Load>({
                 kind: 'error',
                 message:
                   err?.status === 404
                     ? 'This item no longer exists or is no longer shared with you.'
                     : apiErrorMessage(err, 'Failed to load this item.'),
-              }),
-            ),
+              });
+            }),
             startWith<Load>({ kind: 'loading' }),
           ),
         ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((state) => {
-        this.state.set(state);
+        this.load.set(state);
         this.imageLoaded.set(false);
         this.editing.set(false);
         this.tagError.set(null);
@@ -173,6 +191,38 @@ export class MediaViewerComponent implements OnInit {
         this.ownerChoices.set(null);
         this.confirmingTrash.set(false);
       });
+    this.sensitive.changes.pipe(takeUntilDestroyed()).subscribe((unlocked) => {
+      if (unlocked && this.load().kind === 'locked') {
+        this.reloads.update((n) => n + 1);
+      }
+    });
+  }
+
+  /** Asks for the PIN; the item then loads by itself. */
+  unlock(): void {
+    this.sensitive.whenUnlocked(() => {});
+  }
+
+  setSensitive(media: MediaDetail, sensitive: boolean): void {
+    const save = () => {
+      this.markingSensitive.set(true);
+      this.actionError.set(null);
+      this.mediaService.setSensitive([media.id], sensitive).subscribe({
+        next: () => {
+          this.markingSensitive.set(false);
+          this.loaded({ ...media, sensitive });
+        },
+        error: (err) => {
+          this.markingSensitive.set(false);
+          this.actionError.set(apiErrorMessage(err, 'Failed to change this item.'));
+        },
+      });
+    };
+    if (sensitive) {
+      this.sensitive.whenPinSet(save);
+    } else {
+      this.sensitive.whenUnlocked(save);
+    }
   }
 
   ngOnInit(): void {
@@ -388,7 +438,7 @@ export class MediaViewerComponent implements OnInit {
   }
 
   private loaded(media: MediaDetail): void {
-    this.state.set({ kind: 'loaded', media });
+    this.load.set({ kind: 'loaded', media });
     this.changed.emit(media);
   }
 }

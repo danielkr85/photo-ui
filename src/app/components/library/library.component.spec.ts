@@ -12,6 +12,8 @@ import { BehaviorSubject } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { MediaSummary } from '../../models/media.model';
 import { mediaSummary, tag } from '../../testing/api-fixtures';
+import { SensitiveService } from '../../services/sensitive.service';
+import { signIn, unlock } from '../../testing/sensitive-fixtures';
 import { filterFromParams, LibraryComponent } from './library.component';
 
 const API = environment.apiUrl;
@@ -440,5 +442,70 @@ describe('LibraryComponent', () => {
     expect(el.textContent).toContain('Database down');
     component.retry();
     http.expectOne(DAYS).flush(daysPage([]));
+  });
+
+  const secret = { sensitive: true, locked: true, title: null, thumbUrl: null };
+
+  it('covers sensitive items, shows them once unlocked and covers them again', async () => {
+    const { fixture, component, el } = setup();
+    signIn();
+    http.expectOne(DAYS).flush(daysPage([mediaSummary('a', secret), mediaSummary('b')]));
+    await fixture.whenStable();
+    const cell = () => el.querySelector<HTMLElement>('[data-media-id="a"]')!;
+    expect(cell().querySelector('img')).toBeNull();
+    expect(cell().textContent).toContain('Sensitive');
+    expect(cell().textContent).not.toContain('Processing');
+
+    cell().click(); // asks for the PIN instead of opening
+    expect(component.viewing()).toBeNull();
+    const sensitive = TestBed.inject(SensitiveService);
+    expect(sensitive.prompt()?.mode).toBe('enter');
+
+    unlock();
+    await fixture.whenStable();
+    http
+      .expectOne(`${API}/media/summaries?ids=a`)
+      .flush([mediaSummary('a', { sensitive: true, title: 'Surprise' })]);
+    await fixture.whenStable();
+    expect(cell().querySelector('img')?.getAttribute('src')).toContain('derivatives/a/thumb');
+
+    sensitive.lock();
+    await fixture.whenStable();
+    expect(cell().querySelector('img')).toBeNull();
+    expect(cell().outerHTML).not.toContain('Surprise');
+    expect(el.querySelector('[data-media-id="b"] img')).not.toBeNull();
+  });
+
+  it('marks the selected items as sensitive and covers them at once', async () => {
+    const { fixture, component, el } = setup();
+    signIn();
+    http.expectOne(DAYS).flush(daysPage([mediaSummary('a'), mediaSummary('b')]));
+    component.startSelecting();
+    component.toggleSelected(component.items()[0]);
+    component.bulkSensitive(true);
+    const req = http.expectOne(`${API}/media/bulk/sensitive`);
+    expect(req.request.body).toEqual({ mediaIds: ['a'], sensitive: true });
+    req.flush({ updated: 1 });
+    await fixture.whenStable();
+    expect(el.querySelector('[data-media-id="a"] img')).toBeNull();
+    expect(component.bulkMessage()?.text).toBe('1 item is now sensitive and covered.');
+
+    // Showing them for good takes the PIN.
+    component.bulkSensitive(false);
+    http.expectNone(`${API}/media/bulk/sensitive`);
+    expect(TestBed.inject(SensitiveService).prompt()?.unlock).toBe(true);
+  });
+
+  it('searches again when locked or unlocked, as the text search skips locked items', async () => {
+    const { fixture } = setup({ q: 'beach' });
+    signIn();
+    http.expectOne(`${DAYS}&q=beach`).flush(daysPage([mediaSummary('b')]));
+    await fixture.whenStable();
+    unlock();
+    await fixture.whenStable();
+    http.expectOne(`${DAYS}&q=beach`).flush(daysPage([mediaSummary('a', { sensitive: true })]));
+    TestBed.inject(SensitiveService).lock();
+    await fixture.whenStable();
+    http.expectOne(`${DAYS}&q=beach`).flush(daysPage([]));
   });
 });

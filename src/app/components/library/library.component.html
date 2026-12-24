@@ -231,6 +231,18 @@
           <label class="form-check-label small" for="filterLocation">With location</label>
         </div>
       </div>
+      <div class="col-6 col-lg-auto">
+        <div class="form-check mb-1">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            id="filterSensitive"
+            [checked]="!!filter().sensitive"
+            (change)="setFilter({ sensitive: $any($event.target).checked || undefined })"
+          />
+          <label class="form-check-label small" for="filterSensitive">Sensitive only</label>
+        </div>
+      </div>
       <div class="col-12 col-lg-auto ms-lg-auto d-grid">
         <button
           type="button"
@@ -261,7 +273,7 @@
     <div class="card-body py-2 d-flex flex-wrap align-items-center gap-2">
       <span class="me-2" aria-live="polite">
         <strong>{{ selected().size | number }}</strong> selected
-        <span class="text-muted small d-none d-md-inline"
+        <span class="text-muted small d-none d-xxl-inline"
           >· only your own items can be selected</span
         >
       </span>
@@ -343,9 +355,32 @@
           >
         }
       }
+      <div class="dropdown ms-md-auto">
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-sm dropdown-toggle"
+          data-bs-toggle="dropdown"
+          aria-expanded="false"
+          [disabled]="bulkSaving() || selected().size === 0"
+        >
+          <i class="bi bi-lock me-1" aria-hidden="true"></i>Sensitive
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li>
+            <button type="button" class="dropdown-item" (click)="bulkSensitive(true)">
+              Mark as sensitive
+            </button>
+          </li>
+          <li>
+            <button type="button" class="dropdown-item" (click)="bulkSensitive(false)">
+              Not sensitive
+            </button>
+          </li>
+        </ul>
+      </div>
       <button
         type="button"
-        class="btn btn-outline-danger btn-sm ms-md-auto"
+        class="btn btn-outline-danger btn-sm"
         (click)="confirmingTrash.set(true)"
         [disabled]="bulkSaving() || selected().size === 0"
       >
@@ -465,6 +500,7 @@
           [class.locked]="selecting() && !item.mine"
           [attr.aria-pressed]="selecting() ? selected().has(item.id) : null"
           [attr.aria-label]="
+            (item.locked ? 'Sensitive, locked: ' : '') +
             (item.title ?? (item.type === 'VIDEO' ? 'Video' : 'Photo')) +
             (item.type === 'VIDEO' && item.durationMs
               ? ', ' + formatDuration(item.durationMs)
@@ -493,7 +529,11 @@
               aria-hidden="true"
             ></video>
           }
-          @if (!item.thumbUrl && item.status === 'FAILED') {
+          @if (item.locked) {
+            <span class="placeholder-content">
+              <i class="bi bi-lock-fill fs-3" aria-hidden="true"></i>Sensitive
+            </span>
+          } @else if (!item.thumbUrl && item.status === 'FAILED') {
             <span class="placeholder-content">
               <i class="bi bi-exclamation-triangle fs-4" aria-hidden="true"></i>Failed
             </span>
@@ -502,6 +542,9 @@
               <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
               {{ item.status === 'IMPORTING' ? 'Importing' : 'Processing' }}
             </span>
+          }
+          @if (item.sensitive && !item.locked) {
+            <i class="sensitive-badge bi bi-unlock-fill" title="Sensitive" aria-hidden="true"></i>
           }
           @if (item.type === 'VIDEO') {
             <span class="video-badge" aria-hidden="true">

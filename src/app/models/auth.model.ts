@@ -9,6 +9,8 @@ export interface User {
   /** Whether the user can sign in with a password (false for Google-only users). */
   passwordLogin: boolean;
   googleLinked: boolean;
+  /** Whether the user has chosen a PIN for sensitive items. */
+  pinSet: boolean;
   createdAt: string;
   updatedAt: string;
 }

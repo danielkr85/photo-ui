@@ -94,6 +94,15 @@
   filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.8));
 }
 
+/* Marks what will be covered again once the lock is back on. */
+.cell .sensitive-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  color: #fff;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.8));
+}
+
 .cell.selected {
   outline: 3px solid var(--bs-primary);
   outline-offset: -3px;

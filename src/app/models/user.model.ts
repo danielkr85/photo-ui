@@ -8,6 +8,20 @@ export interface ChangePasswordRequest {
   newPassword: string;
 }
 
+/** Replacing a PIN takes `currentPin` or, if it was forgotten, the account `password`. */
+export interface PinRequest {
+  /** 4–12 digits. */
+  pin: string;
+  currentPin?: string;
+  password?: string;
+}
+
+export interface UnlockResponse {
+  /** Goes into the X-Unlock-Token header. */
+  unlockToken: string;
+  expiresAt: string;
+}
+
 /** Admin only. Leave `password` out for a user who will only sign in with Google. */
 export interface CreateUserRequest {
   email: string;
@@ -24,5 +38,6 @@ export interface UpdateUserRequest {
   password?: string;
 }
 
+export const PIN_PATTERN = /^[0-9]{4,12}$/;
 export const PASSWORD_MIN_LENGTH = 12;
 export const PASSWORD_MAX_LENGTH = 72;

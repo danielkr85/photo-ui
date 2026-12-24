@@ -1,5 +1,10 @@
 <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
   <h2 class="h3 mb-0 me-auto">Trash</h2>
+  @if (hasLocked()) {
+    <button type="button" class="btn btn-outline-secondary btn-sm" (click)="unlock()">
+      <i class="bi bi-lock me-1" aria-hidden="true"></i>Unlock sensitive
+    </button>
+  }
   @if (items().length > 0) {
     <button type="button" class="btn btn-outline-secondary btn-sm" (click)="selectAll()">
       Select all
@@ -39,12 +44,17 @@
         class="cell"
         [attr.aria-pressed]="selected().has(item.id)"
         [attr.aria-label]="
-          (item.title ?? (item.type === 'VIDEO' ? 'Video' : 'Photo')) + ', ' + timeLeft(item)
+          (item.locked ? 'Sensitive, locked: ' : '') +
+          (item.title ?? (item.type === 'VIDEO' ? 'Video' : 'Photo')) +
+          ', ' +
+          timeLeft(item)
         "
         (click)="toggle(item.id)"
       >
         <span class="picture">
-          @if (item.thumbUrl) {
+          @if (item.locked) {
+            <i class="bi bi-lock-fill fs-3 text-body-secondary" aria-hidden="true"></i>
+          } @else if (item.thumbUrl) {
             <img [src]="item.thumbUrl" alt="" loading="lazy" decoding="async" />
           } @else {
             <i class="bi bi-image fs-3 text-body-secondary" aria-hidden="true"></i>

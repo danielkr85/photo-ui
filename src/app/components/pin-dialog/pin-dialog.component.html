@@ -1,0 +1,76 @@
+<dialog
+  #dialog
+  class="card shadow p-4"
+  aria-labelledby="pinDialogTitle"
+  (cancel)="$event.preventDefault(); close()"
+  (keydown)="$event.stopPropagation()"
+>
+  <h2 class="h5" id="pinDialogTitle">
+    <i class="bi bi-lock-fill me-2" aria-hidden="true"></i
+    >{{ creating ? 'Choose a PIN' : 'Enter your PIN' }}
+  </h2>
+  <p class="small text-body-secondary">
+    @if (creating) {
+      Sensitive photos and videos stay covered until you enter this PIN.
+    } @else {
+      Shows sensitive photos and videos for 10 minutes.
+    }
+  </p>
+  @if (error()) {
+    <div class="alert alert-danger py-2 small" role="alert">{{ error() }}</div>
+  }
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="mb-3">
+      <label for="pin" class="form-label">PIN</label>
+      <input
+        id="pin"
+        type="password"
+        inputmode="numeric"
+        autocomplete="off"
+        autofocus
+        maxlength="12"
+        class="form-control"
+        formControlName="pin"
+        [class.is-invalid]="form.controls.pin.invalid && form.controls.pin.touched"
+      />
+      <div class="invalid-feedback">
+        {{
+          serverError(form.controls.pin) ?? (creating ? 'Use 4 to 12 digits.' : 'Enter your PIN.')
+        }}
+      </div>
+    </div>
+    @if (creating) {
+      <div class="mb-3">
+        <label for="confirmPin" class="form-label">Repeat the PIN</label>
+        <input
+          id="confirmPin"
+          type="password"
+          inputmode="numeric"
+          autocomplete="off"
+          maxlength="12"
+          class="form-control"
+          formControlName="confirmPin"
+          [class.is-invalid]="
+            (form.controls.confirmPin.invalid || form.hasError('mismatch')) &&
+            form.controls.confirmPin.touched
+          "
+        />
+        <div class="invalid-feedback">The PINs don't match.</div>
+      </div>
+    }
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <button type="submit" class="btn btn-primary btn-sm" [disabled]="saving()">
+        @if (saving()) {
+          <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+        }
+        {{ creating ? 'Save PIN' : 'Unlock' }}
+      </button>
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="close()">
+        Cancel
+      </button>
+      @if (!creating) {
+        <a class="small ms-auto" routerLink="/profile" (click)="close()">Forgot your PIN?</a>
+      }
+    </div>
+  </form>
+</dialog>

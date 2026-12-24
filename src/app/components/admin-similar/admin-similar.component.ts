@@ -1,8 +1,11 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { apiErrorMessage } from '../../models/api-error.model';
 import { SimilarPhoto, SimilarPhotos } from '../../models/media.model';
 import { AdminMediaService, MediaService } from '../../services/media.service';
+import { SensitiveService } from '../../services/sensitive.service';
 import { formatBytes, formatDateTime } from '../../shared/format';
 
 /**
@@ -19,6 +22,9 @@ export class AdminSimilarComponent implements OnInit {
   private readonly adminMediaService = inject(AdminMediaService);
   private readonly mediaService = inject(MediaService);
 
+  private readonly sensitive = inject(SensitiveService);
+  private request: Subscription | null = null;
+
   readonly levels = [
     { distance: 1, label: 'Nearly identical' },
     { distance: 4, label: 'Very similar' },
@@ -34,6 +40,16 @@ export class AdminSimilarComponent implements OnInit {
   readonly formatBytes = formatBytes;
   readonly formatDateTime = formatDateTime;
 
+  constructor() {
+    // Locked or unlocked: what was loaded shows too much or too little.
+    this.sensitive.changes.pipe(takeUntilDestroyed()).subscribe(() => this.load());
+  }
+
+  /** Asks for the PIN; the report then loads again. */
+  unlock(): void {
+    this.sensitive.whenUnlocked(() => {});
+  }
+
   ngOnInit(): void {
     this.load();
   }
@@ -46,7 +62,8 @@ export class AdminSimilarComponent implements OnInit {
   load(): void {
     this.loading.set(true);
     this.error.set(null);
-    this.adminMediaService.getSimilar(this.distance()).subscribe({
+    this.request?.unsubscribe();
+    this.request = this.adminMediaService.getSimilar(this.distance()).subscribe({
       next: (report) => {
         this.report.set(report);
         this.trashed.set(new Set());
@@ -57,6 +74,10 @@ export class AdminSimilarComponent implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  name(photo: SimilarPhoto): string {
+    return photo.title ?? photo.originalFilename ?? 'Sensitive photo';
   }
 
   /** The last remaining photo of a group can't be deleted here: that would lose the picture. */

@@ -9,6 +9,7 @@ import { AdminSimilarComponent } from './admin-similar.component';
 const API = environment.apiUrl;
 
 const photo = (id: string, width: number): SimilarPhoto => ({
+  locked: false,
   id,
   originalFilename: `${id}.jpg`,
   title: null,

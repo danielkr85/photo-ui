@@ -52,6 +52,7 @@ src/app/
 │                        job.service.ts, AdminScanService in scan.service.ts, AdminUsageService in usage.service.ts), plus ThemeService,
 │                        UploadQueueService (root-scoped upload queue: hash → start → parts to S3 → complete;
 │                        also uploads browser-scan items via the scan; cleared on sign-out) and
+│                        SensitiveService (the PIN lock: unlock token, prompt, auto-lock) and
 │                        BrowserScanService (hashes a picked folder for a BROWSER scan, keeps its files for
 │                        importing in this tab; cleared on sign-out)
 ├── models/              TS types mirroring backend DTOs, plus small pure helpers (apiErrorMessage)
@@ -73,6 +74,11 @@ when opened and restarts the list from the chosen month's day cursor (not in the
 `timeline-scrubber` rail on the right (loaded with every new list; drag, click or arrow keys pick a month).
 "Select all" (next to the match count while filtering, and in the bulk bar) loads `/media/ids` (the user's own matches,
 on screen or not); bulk tag, trash and restore calls go through `inBatches` (500 ids per request, the server's limit).
+**Sensitive items** (marked by the owner in the bulk bar or viewer) come from the server `locked`, without picture or
+title, until `SensitiveService` has an unlock token (10 minutes, in memory, sent by the interceptor as `X-Unlock-Token`).
+Anything that needs the PIN goes through `whenUnlocked()` / `whenPinSet()`, which open `pin-dialog` (rendered by the app
+shell, deferred). When the lock comes back on, pages must cover what they loaded unlocked at once: the library derives
+`days` through `covered()`, the viewer its `state`; trash and similar photos load again (`SensitiveService.changes`).
 Video cells play their `clipUrl` while a mouse rests on them. The viewer shows the grid's thumbnail at once and fades
 the preview in over it; opening and closing animate with view transitions (`media-hero`, set on one element at a
 time). It pushes a history entry so Back closes it, and has a full screen mode (F, the button or a tap on the photo;

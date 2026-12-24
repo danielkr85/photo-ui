@@ -5,6 +5,8 @@ import { environment } from '../../../environments/environment';
 import { MediaDetail } from '../../models/media.model';
 import { mediaDetail, tag } from '../../testing/api-fixtures';
 import { toDateTimeLocal } from '../../shared/format';
+import { SensitiveService } from '../../services/sensitive.service';
+import { signIn, unlock } from '../../testing/sensitive-fixtures';
 import { MediaViewerComponent } from './media-viewer.component';
 
 const API = environment.apiUrl;
@@ -199,5 +201,43 @@ describe('MediaViewerComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'no longer shared with you',
     );
+  });
+
+  it('covers a sensitive item when the lock comes back on, and loads a locked one once unlocked', async () => {
+    signIn();
+    unlock();
+    const { fixture, el } = await open(mediaDetail('m1', { sensitive: true, title: 'Surprise' }));
+    expect(el.textContent).toContain('Surprise');
+
+    TestBed.inject(SensitiveService).lock();
+    await fixture.whenStable();
+    expect(el.querySelector('img')).toBeNull();
+    expect(el.textContent).not.toContain('Surprise');
+    expect(el.textContent).toContain('This item is sensitive');
+
+    fixture.componentRef.setInput('mediaId', 'm2');
+    await fixture.whenStable();
+    http
+      .expectOne(`${API}/media/m2`)
+      .flush({ status: 423, message: 'Locked' }, { status: 423, statusText: 'Locked' });
+    await fixture.whenStable();
+    expect(el.textContent).toContain('This item is sensitive');
+    unlock();
+    await fixture.whenStable();
+    http.expectOne(`${API}/media/m2`).flush(mediaDetail('m2', { sensitive: true }));
+    await fixture.whenStable();
+    expect(el.querySelector('img')).not.toBeNull();
+  });
+
+  it('marks an item as sensitive', async () => {
+    signIn();
+    const media = mediaDetail('m1');
+    const { fixture, component, el } = await open(media);
+    component.setSensitive(media, true);
+    const req = http.expectOne(`${API}/media/bulk/sensitive`);
+    expect(req.request.body).toEqual({ mediaIds: ['m1'], sensitive: true });
+    req.flush({ updated: 1 });
+    await fixture.whenStable();
+    expect(el.textContent).toContain('This item is sensitive');
   });
 });

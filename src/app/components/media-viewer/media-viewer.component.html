@@ -38,6 +38,13 @@
           <span class="visually-hidden">Loading…</span>
         </div>
       }
+      @case ('locked') {
+        <div class="text-light text-center px-4">
+          <i class="bi bi-lock-fill fs-1" aria-hidden="true"></i>
+          <p class="mt-2 mb-3">This item is sensitive.</p>
+          <button type="button" class="btn btn-primary" (click)="unlock()">Unlock</button>
+        </div>
+      }
       @case ('error') {
         <p class="text-light px-4 text-center mb-0">
           <i class="bi bi-exclamation-triangle me-1"></i>{{ $any(state()).message }}
@@ -382,6 +389,22 @@
           <a class="btn btn-outline-secondary btn-sm" [href]="m.originalUrl">
             <i class="bi bi-download me-1"></i>Download original
           </a>
+        }
+        @if (m.canEdit) {
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            [disabled]="markingSensitive()"
+            (click)="setSensitive(m, !m.sensitive)"
+          >
+            <i
+              class="bi me-1"
+              [class.bi-lock]="!m.sensitive"
+              [class.bi-unlock]="m.sensitive"
+              aria-hidden="true"
+            ></i
+            >{{ m.sensitive ? 'Not sensitive' : 'Mark as sensitive' }}
+          </button>
         }
         @if (m.canTrash && !m.deletedAt) {
           @if (!confirmingTrash()) {

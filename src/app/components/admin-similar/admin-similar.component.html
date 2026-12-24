@@ -39,16 +39,19 @@
       </p>
     }
     @for (group of r.groups; track group.photos[0].id) {
-      <section
-        class="card mb-3"
-        [attr.aria-label]="'Similar to ' + group.photos[0].originalFilename"
-      >
+      <section class="card mb-3" [attr.aria-label]="'Similar to ' + name(group.photos[0])">
         <div class="card-body group">
           @for (photo of group.photos; track photo.id; let first = $first) {
             <div [class.trashed]="trashed().has(photo.id)">
-              <img [src]="photo.thumbUrl" [alt]="photo.originalFilename" loading="lazy" />
+              @if (photo.locked) {
+                <button type="button" class="covered" (click)="unlock()">
+                  <i class="bi bi-lock-fill fs-3" aria-hidden="true"></i>Unlock
+                </button>
+              } @else {
+                <img [src]="photo.thumbUrl" [alt]="name(photo)" loading="lazy" />
+              }
               <div class="small mt-2 text-break">
-                <strong>{{ photo.title ?? photo.originalFilename }}</strong>
+                <strong>{{ name(photo) }}</strong>
                 @if (first) {
                   <span class="badge text-bg-success ms-1">Largest</span>
                 }
@@ -63,7 +66,7 @@
                   type="button"
                   class="btn btn-outline-primary btn-sm mt-2"
                   [disabled]="busy()"
-                  [attr.aria-label]="'Restore ' + photo.originalFilename"
+                  [attr.aria-label]="'Restore ' + name(photo)"
                   (click)="setTrashed(photo, false)"
                 >
                   Undo
@@ -73,7 +76,7 @@
                   type="button"
                   class="btn btn-outline-danger btn-sm mt-2"
                   [disabled]="busy() || !canTrash(group)"
-                  [attr.aria-label]="'Delete ' + photo.originalFilename"
+                  [attr.aria-label]="'Delete ' + name(photo)"
                   (click)="setTrashed(photo, true)"
                 >
                   <i class="bi bi-trash me-1"></i>Delete

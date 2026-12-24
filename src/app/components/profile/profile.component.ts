@@ -7,10 +7,12 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../models/user.model';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PIN_PATTERN } from '../../models/user.model';
 import { AuthService } from '../../services/auth.service';
+import { SensitiveService } from '../../services/sensitive.service';
 import { UserService } from '../../services/user.service';
 import { applyServerErrors, serverError } from '../../shared/form-errors';
+import { pinsMatch } from '../../shared/pins-match';
 
 function passwordsMatch(group: AbstractControl): ValidationErrors | null {
   const { newPassword, confirmPassword } = group.value as {
@@ -27,6 +29,7 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
 })
 export class ProfileComponent {
   private readonly userService = inject(UserService);
+  private readonly sensitive = inject(SensitiveService);
   protected readonly auth = inject(AuthService);
 
   readonly serverError = serverError;
@@ -49,6 +52,59 @@ export class ProfileComponent {
     },
     { validators: passwordsMatch },
   );
+
+  // The PIN for sensitive items
+  readonly pinSaving = signal(false);
+  readonly pinSaved = signal(false);
+  readonly pinError = signal<string | null>(null);
+  /** Proving it's them with the account password instead of the PIN they forgot. */
+  readonly forgotPin = signal(false);
+  readonly pinForm = inject(FormBuilder).nonNullable.group(
+    {
+      proof: [''],
+      pin: ['', [Validators.required, Validators.pattern(PIN_PATTERN)]],
+      confirmPin: ['', Validators.required],
+    },
+    { validators: pinsMatch },
+  );
+
+  toggleForgotPin(): void {
+    this.forgotPin.update((v) => !v);
+    this.pinForm.controls.proof.reset();
+    this.pinError.set(null);
+  }
+
+  savePin(): void {
+    this.pinSaved.set(false);
+    if (this.pinForm.invalid) {
+      this.pinForm.markAllAsTouched();
+      return;
+    }
+    const { proof, pin } = this.pinForm.getRawValue();
+    const change = this.auth.user()?.pinSet;
+    this.pinSaving.set(true);
+    this.pinError.set(null);
+    this.sensitive
+      .setPin(
+        !change
+          ? { pin }
+          : this.forgotPin()
+            ? { pin, password: proof }
+            : { pin, currentPin: proof },
+      )
+      .subscribe({
+        next: () => {
+          this.pinForm.reset();
+          this.forgotPin.set(false);
+          this.pinSaved.set(true);
+          this.pinSaving.set(false);
+        },
+        error: (err) => {
+          this.pinError.set(applyServerErrors(this.pinForm, err, 'Failed to save the PIN.'));
+          this.pinSaving.set(false);
+        },
+      });
+  }
 
   changePassword(): void {
     if (this.form.invalid) {

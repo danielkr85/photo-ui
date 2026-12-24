@@ -1,16 +1,20 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { PinDialogComponent } from './components/pin-dialog/pin-dialog.component';
 import { AuthService } from './services/auth.service';
+import { SensitiveService } from './services/sensitive.service';
 import { Palette, ThemePreference, ThemeService } from './services/theme.service';
 import { UploadQueueService } from './services/upload-queue.service';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, PinDialogComponent],
   templateUrl: './app.html',
+  styleUrl: './app.css',
 })
 export class App {
   protected readonly auth = inject(AuthService);
+  protected readonly sensitive = inject(SensitiveService);
   protected readonly menuOpen = signal(false);
   protected readonly themes = inject(ThemeService);
   protected readonly uploads = inject(UploadQueueService);

@@ -17,6 +17,7 @@ import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { apiErrorMessage } from '../../models/api-error.model';
 import {
+  covered,
   MediaDay,
   MediaDetail,
   MediaFilter,
@@ -27,6 +28,7 @@ import {
 import { Tag } from '../../models/tag.model';
 import { AuthService } from '../../services/auth.service';
 import { MediaService } from '../../services/media.service';
+import { SensitiveService } from '../../services/sensitive.service';
 import { TagService } from '../../services/tag.service';
 import { UploadQueueService } from '../../services/upload-queue.service';
 import { inBatches } from '../../shared/batches';
@@ -66,6 +68,7 @@ export function filterFromParams(params: ParamMap): MediaFilter {
     untagged: params.get('untagged') === 'true' || undefined,
     camera: params.get('camera') || undefined,
     hasLocation: params.get('hasLocation') === 'true' || undefined,
+    sensitive: params.get('sensitive') === 'true' || undefined,
   };
 }
 
@@ -81,6 +84,7 @@ function filterToParams(f: MediaFilter): Record<string, string | null> {
     untagged: f.untagged ? 'true' : null,
     camera: f.camera || null,
     hasLocation: f.hasLocation ? 'true' : null,
+    sensitive: f.sensitive ? 'true' : null,
   };
 }
 
@@ -132,6 +136,7 @@ export class LibraryComponent implements OnInit {
   protected readonly auth = inject(AuthService);
   private readonly mediaService = inject(MediaService);
   private readonly tagService = inject(TagService);
+  private readonly sensitive = inject(SensitiveService);
   private readonly uploadQueue = inject(UploadQueueService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -147,7 +152,16 @@ export class LibraryComponent implements OnInit {
     Object.values(filterToParams(this.filter())).some((v) => v !== null),
   );
 
-  readonly days = signal<LibraryDay[]>([]);
+  private readonly loadedDays = signal<LibraryDay[]>([]);
+  /** The days as shown: while locked, sensitive items are covered even if they were loaded unlocked. */
+  readonly days = computed(() => {
+    const days = this.loadedDays();
+    return this.sensitive.unlocked()
+      ? days
+      : days.map((d) =>
+          d.items.some((i) => i.sensitive && !i.locked) ? { ...d, items: d.items.map(covered) } : d,
+        );
+  });
   /** Everything on screen, in order: what the viewer steps through and the status refresh watches. */
   readonly items = computed(() => this.days().flatMap((d) => d.items));
   readonly nextCursor = signal<string | null>(null);
@@ -292,6 +306,13 @@ export class LibraryComponent implements OnInit {
       }
     });
     this.destroyRef.onDestroy(() => this.observer?.disconnect());
+    this.sensitive.changes.pipe(takeUntilDestroyed()).subscribe((unlocked) => {
+      if (this.filter().q) {
+        this.refresh(); // the text search leaves sensitive items out while locked
+      } else if (unlocked) {
+        this.uncover();
+      }
+    });
   }
 
   ngOnInit(): void {
@@ -429,7 +450,7 @@ export class LibraryComponent implements OnInit {
       this.refresh();
       return;
     }
-    this.days.update((days) =>
+    this.loadedDays.update((days) =>
       days
         .map((d) => {
           const removed = d.items.filter((i) => gone.has(i.id)).length;
@@ -455,6 +476,10 @@ export class LibraryComponent implements OnInit {
   open(item: MediaSummary): void {
     if (this.selecting()) {
       this.toggleSelected(item);
+      return;
+    }
+    if (item.locked) {
+      this.sensitive.whenUnlocked(() => this.viewing.set(item.id));
       return;
     }
     this.withHeroTransition(item.id, () => this.viewing.set(item.id), 'open');
@@ -519,6 +544,8 @@ export class LibraryComponent implements OnInit {
             takenAt: detail.takenAt,
             ownerId: detail.owner.id,
             mine: detail.mine,
+            sensitive: detail.sensitive,
+            locked: false,
             status: detail.status,
             thumbUrl: detail.thumbUrl,
             width: detail.width,
@@ -577,7 +604,9 @@ export class LibraryComponent implements OnInit {
   }
 
   private patchDay(date: string, change: (day: LibraryDay) => Partial<LibraryDay>): void {
-    this.days.update((days) => days.map((d) => (d.date === date ? { ...d, ...change(d) } : d)));
+    this.loadedDays.update((days) =>
+      days.map((d) => (d.date === date ? { ...d, ...change(d) } : d)),
+    );
   }
 
   /** Applies changes by id wherever the item appears (shown items and the kept sample). */
@@ -594,7 +623,7 @@ export class LibraryComponent implements OnInit {
       });
       return touched ? next : list;
     };
-    this.days.update((days) =>
+    this.loadedDays.update((days) =>
       days.map((d) => {
         const items = apply(d.items);
         const sample = apply(d.sample);
@@ -763,6 +792,59 @@ export class LibraryComponent implements OnInit {
     });
   }
 
+  /** Covers the selected items for everyone until they enter their PIN, or stops that. */
+  bulkSensitive(sensitive: boolean): void {
+    const ids = [...this.selected()];
+    if (ids.length === 0) {
+      return;
+    }
+    const save = () => {
+      let done = 0;
+      this.startSaving(ids.length);
+      const finish = () => {
+        this.bulkSaving.set(false);
+        const changed = new Set(ids.slice(0, done));
+        if (this.filter().sensitive && !sensitive && done > 0) {
+          this.refresh();
+        } else if (sensitive) {
+          this.replaceItems(
+            new Map([...changed].map((id) => [id, (i: MediaSummary) => ({ ...i, sensitive })])),
+          );
+        } else {
+          this.updateItems((i) => changed.has(i.id));
+        }
+      };
+      inBatches(ids, (batch) => this.mediaService.setSensitive(batch, sensitive)).subscribe({
+        next: (count) => this.bulkProgress.set({ done: (done = count), total: ids.length }),
+        complete: () => {
+          finish();
+          this.bulkMessage.set({
+            kind: 'success',
+            text:
+              `${formatCount(done)} ${done === 1 ? 'item is' : 'items are'} ` +
+              (!sensitive
+                ? 'no longer sensitive.'
+                : this.sensitive.unlocked()
+                  ? 'now sensitive, and will be covered once you lock them again.'
+                  : 'now sensitive and covered.'),
+          });
+        },
+        error: (err) => {
+          finish();
+          this.bulkMessage.set({
+            kind: 'danger',
+            text: this.partlyDone(done, ids.length, apiErrorMessage(err, 'Failed to update.')),
+          });
+        },
+      });
+    };
+    if (sensitive) {
+      this.sensitive.whenPinSet(save);
+    } else {
+      this.sensitive.whenUnlocked(save);
+    }
+  }
+
   private startSaving(total: number): void {
     this.bulkSaving.set(true);
     this.bulkMessage.set(null);
@@ -786,7 +868,7 @@ export class LibraryComponent implements OnInit {
 
   private reload(filter: MediaFilter, from: TimelineMonth | null = null): void {
     this.startMonth.set(from);
-    this.days.set([]);
+    this.loadedDays.set([]);
     this.currentMonth.set(null);
     this.nextCursor.set(null);
     this.loaded.set(false);
@@ -805,7 +887,7 @@ export class LibraryComponent implements OnInit {
       .subscribe({
         next: (page) => {
           // reload() empties the list
-          this.days.update((days) => [...days, ...page.days.map(toLibraryDay)]);
+          this.loadedDays.update((days) => [...days, ...page.days.map(toLibraryDay)]);
           if (!this.currentMonth() || !cursor) {
             this.currentMonth.set(page.days[0]?.date.slice(0, 7) ?? null);
           }
@@ -823,6 +905,32 @@ export class LibraryComponent implements OnInit {
 
   /** "1:05" or "1:02:03" for a video's length. */
   readonly formatDuration = formatDuration;
+
+  /** Fetches the pictures of the items that were loaded while locked. */
+  private uncover(): void {
+    this.updateItems((i) => i.locked);
+  }
+
+  /** Loads the matching items on this page again, 100 per request. */
+  private updateItems(which: (item: MediaSummary) => boolean): void {
+    const ids = [
+      ...new Set(
+        this.loadedDays()
+          .flatMap((d) => [...d.items, ...d.sample])
+          .filter(which)
+          .map((i) => i.id),
+      ),
+    ];
+    for (let start = 0; start < ids.length; start += 100) {
+      this.mediaService
+        .getSummaries(ids.slice(start, start + 100))
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (summaries) => this.replaceItems(new Map(summaries.map((s) => [s.id, () => s]))),
+          error: (err) => this.error.set(apiErrorMessage(err, 'Failed to load some items.')),
+        });
+    }
+  }
 
   /**
    * Items that were still importing or processing get their thumbnails as soon as they are ready: one request for

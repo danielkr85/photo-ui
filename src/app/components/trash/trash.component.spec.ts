@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { mediaSummary } from '../../testing/api-fixtures';
+import { signIn, unlock } from '../../testing/sensitive-fixtures';
 import { TrashComponent } from './trash.component';
 
 const API = environment.apiUrl;
@@ -55,5 +56,26 @@ describe('TrashComponent', () => {
     http.expectOne(`${API}/media?size=60&trash=true`).flush({ items: [], nextCursor: null });
     await fixture.whenStable();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('The trash is empty');
+  });
+
+  it('covers sensitive items until they are unlocked', async () => {
+    const { fixture, http } = setup();
+    signIn();
+    const purgeAt = new Date(Date.now() + 5 * DAY).toISOString();
+    http.expectOne(`${API}/media?size=60&trash=true`).flush({
+      items: [mediaSummary('a', { purgeAt, sensitive: true, locked: true, thumbUrl: null })],
+      nextCursor: null,
+    });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.bi-lock-fill')).not.toBeNull();
+    expect(el.textContent).toContain('Unlock sensitive');
+    unlock();
+    await fixture.whenStable();
+    http
+      .expectOne(`${API}/media?size=60&trash=true`)
+      .flush({ items: [mediaSummary('a', { purgeAt, sensitive: true })], nextCursor: null });
+    await fixture.whenStable();
+    expect(el.querySelector('img')).not.toBeNull();
   });
 });

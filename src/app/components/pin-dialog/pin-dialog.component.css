@@ -1,0 +1,15 @@
+dialog {
+  width: min(24rem, calc(100vw - 2rem));
+  height: fit-content; /* or the card's flex layout fills the screen */
+  color: var(--bs-body-color);
+  background: var(--bs-body-bg);
+}
+
+/* Bootstrap's card sets display: flex, which would also show a closed dialog. */
+dialog:not([open]) {
+  display: none;
+}
+
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}

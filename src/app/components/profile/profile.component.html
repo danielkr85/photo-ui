@@ -32,6 +32,91 @@
       </div>
     </div>
 
+    <div class="card shadow-sm mb-4">
+      <div class="card-body p-4">
+        <h3 class="h5">PIN for sensitive photos</h3>
+        <p class="text-body-secondary small">
+          Photos and videos marked as sensitive stay covered until you enter this PIN. It shows them
+          for 10 minutes.
+        </p>
+        @if (pinSaved()) {
+          <div class="alert alert-success py-2" role="status">Your PIN is saved.</div>
+        }
+        @if (pinError()) {
+          <div class="alert alert-danger py-2" role="alert">{{ pinError() }}</div>
+        }
+        <form [formGroup]="pinForm" (ngSubmit)="savePin()" novalidate>
+          @if (user.pinSet) {
+            <div class="mb-3">
+              <label for="pinProof" class="form-label">{{
+                forgotPin() ? 'Account password' : 'Current PIN'
+              }}</label>
+              <input
+                type="password"
+                id="pinProof"
+                class="form-control"
+                formControlName="proof"
+                [attr.inputmode]="forgotPin() ? null : 'numeric'"
+                [attr.autocomplete]="forgotPin() ? 'current-password' : 'off'"
+              />
+              @if (user.passwordLogin) {
+                <button
+                  type="button"
+                  class="btn btn-link btn-sm p-0 mt-1"
+                  (click)="toggleForgotPin()"
+                >
+                  {{ forgotPin() ? 'Use my current PIN' : 'I forgot my PIN' }}
+                </button>
+              } @else {
+                <div class="form-text">
+                  Forgot it? Ask an admin to give you a password, then use that here.
+                </div>
+              }
+            </div>
+          }
+          <div class="mb-3">
+            <label for="newPin" class="form-label">{{ user.pinSet ? 'New PIN' : 'PIN' }}</label>
+            <input
+              type="password"
+              id="newPin"
+              class="form-control"
+              formControlName="pin"
+              inputmode="numeric"
+              autocomplete="off"
+              maxlength="12"
+              [class.is-invalid]="pinForm.controls.pin.invalid && pinForm.controls.pin.touched"
+            />
+            <div class="invalid-feedback">
+              {{ serverError(pinForm.controls.pin) ?? 'Use 4 to 12 digits.' }}
+            </div>
+          </div>
+          <div class="mb-3">
+            <label for="newPinConfirm" class="form-label">Repeat the PIN</label>
+            <input
+              type="password"
+              id="newPinConfirm"
+              class="form-control"
+              formControlName="confirmPin"
+              inputmode="numeric"
+              autocomplete="off"
+              maxlength="12"
+              [class.is-invalid]="
+                (pinForm.controls.confirmPin.invalid || pinForm.hasError('mismatch')) &&
+                pinForm.controls.confirmPin.touched
+              "
+            />
+            <div class="invalid-feedback">The PINs don't match.</div>
+          </div>
+          <button type="submit" class="btn btn-primary" [disabled]="pinSaving()">
+            @if (pinSaving()) {
+              <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+            }
+            {{ user.pinSet ? 'Change PIN' : 'Save PIN' }}
+          </button>
+        </form>
+      </div>
+    </div>
+
     <div class="card shadow-sm">
       <div class="card-body p-4">
         <h3 class="h5 mb-3">Change password</h3>

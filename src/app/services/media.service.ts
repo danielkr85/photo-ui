@@ -75,7 +75,7 @@ export class MediaService {
     return this.http.get<MediaFacets>(`${this.baseUrl}/facets`);
   }
 
-  /** 404 if it doesn't exist or isn't visible to the caller. */
+  /** 404 if it doesn't exist or isn't visible to the caller; 423 if it is sensitive and locked. */
   getMedia(id: string): Observable<MediaDetail> {
     return this.http.get<MediaDetail>(`${this.baseUrl}/${id}`);
   }
@@ -93,6 +93,17 @@ export class MediaService {
   /** Owner of every item only; all-or-nothing. At most 500 items (see `inBatches`), like trash and restore. */
   bulkTags(request: BulkTagsRequest): Observable<{ updated: number }> {
     return this.http.post<{ updated: number }>(`${this.baseUrl}/bulk/tags`, request);
+  }
+
+  /**
+   * Owner of every item only; all-or-nothing, at most 500. Marking takes a PIN (400 without one), unmarking an
+   * unlock (423): see SensitiveService.
+   */
+  setSensitive(mediaIds: string[], sensitive: boolean): Observable<{ updated: number }> {
+    return this.http.post<{ updated: number }>(`${this.baseUrl}/bulk/sensitive`, {
+      mediaIds,
+      sensitive,
+    });
   }
 
   /** Owner or admin; all-or-nothing. The server removes trashed items for good after a while. */
@@ -151,6 +162,9 @@ function withFilter(params: HttpParams, filter: MediaFilter): HttpParams {
   }
   if (filter.hasLocation) {
     params = params.set('hasLocation', true);
+  }
+  if (filter.sensitive) {
+    params = params.set('sensitive', true);
   }
   if (filter.trash) {
     params = params.set('trash', true);
