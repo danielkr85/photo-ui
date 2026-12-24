@@ -57,6 +57,13 @@ export class MediaService {
     });
   }
 
+  /** The ids of every item matching the filters that is the caller's own (so can be tagged), newest first. */
+  getOwnIds(filter: MediaFilter): Observable<string[]> {
+    return this.http.get<string[]>(`${this.baseUrl}/ids`, {
+      params: withFilter(new HttpParams(), filter),
+    });
+  }
+
   /** Items per month for the same filters, newest month first. */
   getTimeline(filter: MediaFilter): Observable<TimelineMonth[]> {
     return this.http.get<TimelineMonth[]>(`${this.baseUrl}/timeline`, {
@@ -83,7 +90,7 @@ export class MediaService {
     return this.http.put<MediaDetail>(`${this.baseUrl}/${id}/tags`, request);
   }
 
-  /** Owner of every item only; all-or-nothing. */
+  /** Owner of every item only; all-or-nothing. At most 500 items (see `inBatches`), like trash and restore. */
   bulkTags(request: BulkTagsRequest): Observable<{ updated: number }> {
     return this.http.post<{ updated: number }>(`${this.baseUrl}/bulk/tags`, request);
   }

@@ -11,6 +11,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -28,6 +29,7 @@ import { AuthService } from '../../services/auth.service';
 import { MediaService } from '../../services/media.service';
 import { TagService } from '../../services/tag.service';
 import { UploadQueueService } from '../../services/upload-queue.service';
+import { inBatches } from '../../shared/batches';
 import { isIsoDate } from '../../shared/dates';
 import { formatDate, formatDuration, formatMonth } from '../../shared/format';
 import { MediaViewerComponent } from '../media-viewer/media-viewer.component';
@@ -40,6 +42,10 @@ const SAMPLE_SIZE = 8;
 const DAY_PAGE_SIZE = 100;
 /** How often items still processing are re-checked. */
 const PROCESSING_POLL_MS = 4000;
+
+function formatCount(n: number): string {
+  return n.toLocaleString('en-US');
+}
 
 /** Library filters as they appear in the URL (so filtered views can be bookmarked and survive reloads). */
 export function filterFromParams(params: ParamMap): MediaFilter {
@@ -117,7 +123,7 @@ function toLibraryDay(day: MediaDay): LibraryDay {
  */
 @Component({
   selector: 'app-library',
-  imports: [RouterLink, MediaViewerComponent, TimelineScrubberComponent],
+  imports: [DecimalPipe, RouterLink, MediaViewerComponent, TimelineScrubberComponent],
   host: { '[class.with-scrubber]': 'showScrubber()' },
   templateUrl: './library.component.html',
   styleUrl: './library.component.css',
@@ -174,6 +180,8 @@ export class LibraryComponent implements OnInit {
     }
     return years;
   });
+  /** How many items match the filters, anyone's included; null until known. */
+  readonly total = computed(() => this.timeline()?.reduce((sum, m) => sum + m.count, 0) ?? null);
   /** The scrubber needs at least two months to be any use. */
   readonly showScrubber = computed(() => (this.timeline()?.length ?? 0) > 1);
   /** yyyy-MM of the day at the top of the screen, for the scrubber's marker. */
@@ -218,11 +226,18 @@ export class LibraryComponent implements OnInit {
   readonly selecting = signal(false);
   readonly selected = signal<ReadonlySet<string>>(new Set());
   readonly bulkTagId = signal<number | null>(null);
+  /** "New tag…" is chosen: a name is typed instead, and the tag is created when it's first added. */
+  readonly namingTag = signal(false);
+  readonly newTagName = signal('');
   readonly bulkSaving = signal(false);
+  /** How many of the selected items are done, while a selection too big for one request is saved. */
+  readonly bulkProgress = signal<{ done: number; total: number } | null>(null);
+  readonly selectingAll = signal(false);
   /** Asking "Move N items to the trash?" before a bulk delete. */
   readonly confirmingTrash = signal(false);
-  readonly bulkMessage = signal<{ kind: 'success' | 'danger'; text: string } | null>(null);
+  readonly bulkMessage = signal<{ kind: 'success' | 'info' | 'danger'; text: string } | null>(null);
 
+  private idsRequest: Subscription | null = null;
   private pageRequest: Subscription | null = null;
   private readonly sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
   private observer: IntersectionObserver | null = null;
@@ -375,36 +390,45 @@ export class LibraryComponent implements OnInit {
   trashSelected(): void {
     this.confirmingTrash.set(false);
     const ids = [...this.selected()];
-    this.bulkSaving.set(true);
-    this.bulkMessage.set(null);
-    this.mediaService.trash(ids).subscribe({
-      next: () => {
+    let done = 0;
+    this.startSaving(ids.length);
+    inBatches(ids, (batch) => this.mediaService.trash(batch)).subscribe({
+      next: (count) => this.bulkProgress.set({ done: (done = count), total: ids.length }),
+      complete: () => {
         this.bulkSaving.set(false);
         this.stopSelecting();
         this.removeTrashed(ids);
       },
       error: (err) => {
+        this.bulkSaving.set(false);
+        if (done > 0) {
+          this.removeTrashed(ids.slice(0, done)); // offers Undo for those
+        }
         this.bulkMessage.set({
           kind: 'danger',
-          text: apiErrorMessage(err, 'Failed to delete the items. Nothing was changed.'),
+          text: this.partlyDone(done, ids.length, apiErrorMessage(err, 'Failed to delete.')),
         });
-        this.bulkSaving.set(false);
       },
     });
   }
 
   undoTrash(): void {
-    this.mediaService.restore(this.trashed()).subscribe({
-      next: () => {
-        this.trashed.set([]);
-        this.refresh();
-      },
+    const ids = this.trashed();
+    inBatches(ids, (batch) => this.mediaService.restore(batch)).subscribe({
+      next: (done) => this.trashed.set(ids.slice(done)), // what's left to undo if a later request fails
+      complete: () => this.refresh(),
       error: (err) => this.error.set(apiErrorMessage(err, 'Failed to restore the items.')),
     });
   }
 
   private removeTrashed(ids: string[]): void {
     const gone = new Set(ids);
+    if (this.items().filter((i) => gone.has(i.id)).length < gone.size) {
+      // Some aren't on screen ("select all"), so the days' counts can't be worked out here.
+      this.trashed.set(ids);
+      this.refresh();
+      return;
+    }
     this.days.update((days) =>
       days
         .map((d) => {
@@ -595,8 +619,49 @@ export class LibraryComponent implements OnInit {
 
   stopSelecting(): void {
     this.selecting.set(false);
+    this.clearSelection();
+  }
+
+  clearSelection(): void {
+    this.idsRequest?.unsubscribe();
+    this.selectingAll.set(false);
     this.confirmingTrash.set(false);
     this.selected.set(new Set());
+  }
+
+  /** Selects every item of the user's that matches the filters, on screen or not; some can then be unselected. */
+  selectAll(): void {
+    this.selecting.set(true);
+    this.bulkMessage.set(null);
+    this.idsRequest?.unsubscribe();
+    this.selectingAll.set(true);
+    this.idsRequest = this.mediaService
+      .getOwnIds(this.filter())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (ids) => {
+          this.selected.set(new Set(ids));
+          this.selectingAll.set(false);
+          if (ids.length === 0) {
+            this.bulkMessage.set({
+              kind: 'info',
+              text: 'None of these items are yours. Only the owner can tag an item.',
+            });
+          }
+        },
+        error: (err) => {
+          this.selectingAll.set(false);
+          this.bulkMessage.set({
+            kind: 'danger',
+            text: apiErrorMessage(err, 'Failed to select the items.'),
+          });
+        },
+      });
+  }
+
+  chooseBulkTag(value: string): void {
+    this.namingTag.set(value === 'new');
+    this.bulkTagId.set(value && value !== 'new' ? +value : null);
   }
 
   toggleSelected(item: MediaSummary): void {
@@ -622,42 +687,101 @@ export class LibraryComponent implements OnInit {
     });
   }
 
-  bulkTag(action: 'add' | 'remove'): void {
-    const tagId = this.bulkTagId();
-    const mediaIds = [...this.selected()];
-    if (tagId === null || mediaIds.length === 0) {
+  /** Adds the typed tag to the selected items: an existing one by name (case-insensitive), or a new one. */
+  addNamedTag(): void {
+    const name = this.newTagName().trim().replace(/\s+/g, ' ');
+    if (!name || this.selected().size === 0 || this.bulkSaving()) {
+      return;
+    }
+    const use = (tag: Tag) => {
+      this.namingTag.set(false);
+      this.newTagName.set('');
+      this.bulkTagId.set(tag.id);
+      this.bulkTag('add');
+    };
+    const existing = this.tags().find((t) => t.name.toLowerCase() === name.toLowerCase());
+    if (existing) {
+      use(existing);
       return;
     }
     this.bulkSaving.set(true);
     this.bulkMessage.set(null);
-    this.mediaService
-      .bulkTags({
+    this.tagService.createTag({ name }).subscribe({
+      next: (tag) => {
+        this.onTagCreated(tag);
+        use(tag);
+      },
+      error: (err) => {
+        this.bulkSaving.set(false);
+        this.bulkMessage.set({
+          kind: 'danger',
+          text: apiErrorMessage(err, 'Failed to create the tag.'),
+        });
+      },
+    });
+  }
+
+  bulkTag(action: 'add' | 'remove'): void {
+    const tagId = this.bulkTagId();
+    const ids = [...this.selected()];
+    if (tagId === null || ids.length === 0) {
+      return;
+    }
+    let done = 0;
+    this.startSaving(ids.length);
+    inBatches(ids, (mediaIds) =>
+      this.mediaService.bulkTags({
         mediaIds,
         add: action === 'add' ? [tagId] : [],
         remove: action === 'remove' ? [tagId] : [],
-      })
-      .subscribe({
-        next: ({ updated }) => {
-          const name = this.tagNames().get(tagId) ?? 'the tag';
-          this.bulkMessage.set({
-            kind: 'success',
-            text: `${action === 'add' ? 'Added' : 'Removed'} “${name}” ${action === 'add' ? 'to' : 'from'} ${updated} ${updated === 1 ? 'item' : 'items'}.`,
-          });
-          this.bulkSaving.set(false);
-          // Tag filters may no longer match what's on screen.
-          const f = this.filter();
-          if (f.tags?.length || f.untagged) {
-            this.refresh();
-          }
-        },
-        error: (err) => {
-          this.bulkMessage.set({
-            kind: 'danger',
-            text: apiErrorMessage(err, 'Failed to update the tags. Nothing was changed.'),
-          });
-          this.bulkSaving.set(false);
-        },
-      });
+      }),
+    ).subscribe({
+      next: (count) => this.bulkProgress.set({ done: (done = count), total: ids.length }),
+      complete: () => {
+        const name = this.tagNames().get(tagId) ?? 'the tag';
+        this.bulkMessage.set({
+          kind: 'success',
+          text: `${action === 'add' ? 'Added' : 'Removed'} “${name}” ${action === 'add' ? 'to' : 'from'} ${formatCount(done)} ${done === 1 ? 'item' : 'items'}.`,
+        });
+        this.bulkSaving.set(false);
+        this.refreshIfFilteredByTag();
+      },
+      error: (err) => {
+        this.bulkMessage.set({
+          kind: 'danger',
+          text: this.partlyDone(
+            done,
+            ids.length,
+            apiErrorMessage(err, 'Failed to update the tags.'),
+          ),
+        });
+        this.bulkSaving.set(false);
+        if (done > 0) {
+          this.refreshIfFilteredByTag();
+        }
+      },
+    });
+  }
+
+  private startSaving(total: number): void {
+    this.bulkSaving.set(true);
+    this.bulkMessage.set(null);
+    this.bulkProgress.set({ done: 0, total });
+  }
+
+  private partlyDone(done: number, total: number, reason: string): string {
+    reason = reason.replace(/\.?$/, '.'); // server messages come without a full stop
+    return done === 0
+      ? `${reason} Nothing was changed.`
+      : `${reason} ${formatCount(done)} of ${formatCount(total)} items were changed before that.`;
+  }
+
+  /** Tag filters may no longer match what's on screen. */
+  private refreshIfFilteredByTag(): void {
+    const f = this.filter();
+    if (f.tags?.length || f.untagged) {
+      this.refresh();
+    }
   }
 
   private reload(filter: MediaFilter, from: TimelineMonth | null = null): void {
@@ -667,7 +791,7 @@ export class LibraryComponent implements OnInit {
     this.nextCursor.set(null);
     this.loaded.set(false);
     this.newUploads.set(0);
-    this.selected.set(new Set());
+    this.clearSelection();
     this.fetch(filter, from?.cursor ?? null);
   }
 

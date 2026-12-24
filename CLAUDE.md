@@ -58,7 +58,7 @@ src/app/
 ├── interceptors/        auth.interceptor.ts (bearer token, refresh-and-retry, credentials on /auth)
 ├── guards/              authGuard, adminGuard, guestGuard
 ├── shared/              dates.ts, form-errors.ts, format.ts (sizes, local dates),
-│                        hash.ts (chunked SHA-256 with hash-wasm)
+│                        batches.ts (bulk calls 500 ids at a time), hash.ts (chunked SHA-256 with hash-wasm)
 └── testing/             fixtures for specs (auth-fixtures.ts, api-fixtures.ts)
 ```
 Routes (`app.routes.ts`) are lazy `loadComponent`s. Everything except `/login` sits under the `authGuard` parent;
@@ -71,6 +71,8 @@ the user scrolls), each showing a stable sample of 8 items and a "+N" tile that 
 `/media/summaries` call every 4 s. Day sections use `content-visibility: auto`. "Jump to" loads `/media/timeline`
 when opened and restarts the list from the chosen month's day cursor (not in the URL); the same timeline feeds the
 `timeline-scrubber` rail on the right (loaded with every new list; drag, click or arrow keys pick a month).
+"Select all" (next to the match count while filtering, and in the bulk bar) loads `/media/ids` (the user's own matches,
+on screen or not); bulk tag, trash and restore calls go through `inBatches` (500 ids per request, the server's limit).
 Video cells play their `clipUrl` while a mouse rests on them. The viewer shows the grid's thumbnail at once and fades
 the preview in over it; opening and closing animate with view transitions (`media-hero`, set on one element at a
 time). It pushes a history entry so Back closes it, and has a full screen mode (F, the button or a tap on the photo;

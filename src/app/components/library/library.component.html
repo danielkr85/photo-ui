@@ -245,31 +245,83 @@
   </div>
 </div>
 
+@if (filtering() && !selecting() && total()) {
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <span class="small text-muted" role="status"
+      >{{ total() | number }} {{ total() === 1 ? 'item matches' : 'items match' }}</span
+    >
+    <button type="button" class="btn btn-outline-primary btn-sm" (click)="selectAll()">
+      <i class="bi bi-check2-all me-1" aria-hidden="true"></i>Select all results
+    </button>
+  </div>
+}
+
 @if (selecting()) {
   <div class="bulk-bar card shadow-sm mb-3">
     <div class="card-body py-2 d-flex flex-wrap align-items-center gap-2">
       <span class="me-2" aria-live="polite">
-        <strong>{{ selected().size }}</strong> selected
+        <strong>{{ selected().size | number }}</strong> selected
         <span class="text-muted small d-none d-md-inline"
           >· only your own items can be selected</span
         >
       </span>
+      <button
+        type="button"
+        class="btn btn-outline-primary btn-sm"
+        (click)="selectAll()"
+        [disabled]="bulkSaving() || selectingAll()"
+      >
+        @if (selectingAll()) {
+          <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+        } @else {
+          <i class="bi bi-check2-all me-1" aria-hidden="true"></i>
+        }
+        {{ filtering() ? 'Select all results' : 'Select whole library' }}
+      </button>
+      @if (selected().size > 0) {
+        <button
+          type="button"
+          class="btn btn-link btn-sm"
+          (click)="clearSelection()"
+          [disabled]="bulkSaving()"
+        >
+          Clear selection
+        </button>
+      }
       <label for="bulkTag" class="visually-hidden">Tag</label>
       <select
         id="bulkTag"
         class="form-select form-select-sm w-auto"
-        (change)="bulkTagId.set($any($event.target).value ? +$any($event.target).value : null)"
+        (change)="chooseBulkTag($any($event.target).value)"
       >
-        <option value="" [selected]="bulkTagId() === null">Choose a tag…</option>
+        <option value="" [selected]="bulkTagId() === null && !namingTag()">Choose a tag…</option>
+        <option value="new" [selected]="namingTag()">New tag…</option>
         @for (tag of tags(); track tag.id) {
           <option [value]="tag.id" [selected]="bulkTagId() === tag.id">{{ tag.name }}</option>
         }
       </select>
+      @if (namingTag()) {
+        <label for="bulkNewTag" class="visually-hidden">New tag name</label>
+        <input
+          id="bulkNewTag"
+          class="form-control form-control-sm w-auto"
+          placeholder="Tag name"
+          maxlength="100"
+          autocomplete="off"
+          [value]="newTagName()"
+          (input)="newTagName.set($any($event.target).value)"
+          (keydown.enter)="addNamedTag()"
+        />
+      }
       <button
         type="button"
         class="btn btn-primary btn-sm"
-        (click)="bulkTag('add')"
-        [disabled]="bulkSaving() || bulkTagId() === null || selected().size === 0"
+        (click)="namingTag() ? addNamedTag() : bulkTag('add')"
+        [disabled]="
+          bulkSaving() ||
+          selected().size === 0 ||
+          (namingTag() ? !newTagName().trim() : bulkTagId() === null)
+        "
       >
         @if (bulkSaving()) {
           <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
@@ -284,8 +336,12 @@
       >
         Remove tag
       </button>
-      @if (tags().length === 0) {
-        <span class="small text-muted">Create a tag from a photo's details first.</span>
+      @if (bulkSaving() && bulkProgress(); as progress) {
+        @if (progress.total > 500) {
+          <span class="small text-muted" role="status"
+            >{{ progress.done | number }} of {{ progress.total | number }}</span
+          >
+        }
       }
       <button
         type="button"
@@ -301,8 +357,8 @@
         class="alert alert-warning d-flex flex-wrap align-items-center gap-2 py-2 mb-0"
         role="alert"
       >
-        Move {{ selected().size }} {{ selected().size === 1 ? 'item' : 'items' }} to the trash? You
-        can restore them from there.
+        Move {{ selected().size | number }} {{ selected().size === 1 ? 'item' : 'items' }} to the
+        trash? You can restore them from there.
         <button type="button" class="btn btn-danger btn-sm ms-auto" (click)="trashSelected()">
           Move to trash
         </button>
@@ -326,7 +382,7 @@
 @if (trashed().length > 0) {
   <div class="alert alert-info d-flex flex-wrap align-items-center gap-2 py-2" role="status">
     <i class="bi bi-trash" aria-hidden="true"></i>
-    {{ trashed().length }} {{ trashed().length === 1 ? 'item' : 'items' }} moved to the
+    {{ trashed().length | number }} {{ trashed().length === 1 ? 'item' : 'items' }} moved to the
     <a routerLink="/trash">trash</a>
     <button type="button" class="btn btn-sm btn-outline-primary ms-auto" (click)="undoTrash()">
       Undo

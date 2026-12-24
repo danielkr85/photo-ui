@@ -311,6 +311,126 @@ describe('LibraryComponent', () => {
     });
   });
 
+  const button = (el: HTMLElement, text: string) =>
+    [...el.querySelectorAll('button')].find((b) => b.textContent!.trim() === text)!;
+
+  it('selects every result, on screen or not, and tags them in batches', async () => {
+    const { fixture, component, el } = setup({ q: 'IMG', type: 'PHOTO' });
+    http.expectOne(`${DAYS}&q=IMG&type=PHOTO`).flush(daysPage([mediaSummary('id0')]));
+    http
+      .expectOne(`${API}/media/timeline?q=IMG&type=PHOTO`)
+      .flush([{ month: '2022-07', count: 1201, cursor: '2022-08-01' }]);
+    await fixture.whenStable();
+    expect(el.textContent).toContain('1,201 items match');
+
+    button(el, 'Select all results').click();
+    const ids = Array.from({ length: 1201 }, (_, i) => `id${i}`);
+    http.expectOne(`${API}/media/ids?q=IMG&type=PHOTO`).flush(ids);
+    await fixture.whenStable();
+    expect(component.selecting()).toBe(true);
+    expect(el.textContent).toContain('1,201 selected');
+
+    component.toggleSelected(component.items()[0]); // one can still be left out
+    component.bulkTagId.set(1);
+    component.bulkTag('add');
+    for (const [from, to] of [
+      [1, 501],
+      [501, 1001],
+      [1001, 1201],
+    ]) {
+      const req = http.expectOne(`${API}/media/bulk/tags`);
+      expect(req.request.body).toEqual({ mediaIds: ids.slice(from, to), add: [1], remove: [] });
+      expect(component.bulkSaving()).toBe(true);
+      req.flush({ updated: to - from });
+    }
+    expect(component.bulkMessage()?.text).toBe('Added “Beach” to 1,200 items.');
+    expect(component.bulkSaving()).toBe(false);
+  });
+
+  it('says how far a big tag change got when a later batch fails', () => {
+    const { component } = setup();
+    http.expectOne(DAYS).flush(daysPage([mediaSummary('id0')]));
+    component.selectAll();
+    http.expectOne(`${API}/media/ids`).flush(Array.from({ length: 700 }, (_, i) => `id${i}`));
+    component.bulkTagId.set(1);
+    component.bulkTag('remove');
+    http.expectOne(`${API}/media/bulk/tags`).flush({ updated: 500 });
+    http
+      .expectOne(`${API}/media/bulk/tags`)
+      .flush({ message: 'Database down', status: 500 }, { status: 500, statusText: 'Error' });
+    expect(component.bulkMessage()).toEqual({
+      kind: 'danger',
+      text: 'Database down. 500 of 700 items were changed before that.',
+    });
+    expect(component.bulkSaving()).toBe(false);
+  });
+
+  it('drops the selection, and one still loading, when the filters change', async () => {
+    const { fixture, component } = setup();
+    http.expectOne(DAYS).flush(daysPage([mediaSummary('a')]));
+    component.selectAll();
+    const ids = http.expectOne(`${API}/media/ids`);
+    params.next(convertToParamMap({ q: 'sea' }));
+    fixture.detectChanges();
+    http.expectOne(`${DAYS}&q=sea`).flush(daysPage([]));
+    expect(ids.cancelled).toBe(true);
+    expect(component.selectingAll()).toBe(false);
+    expect(component.selected().size).toBe(0);
+  });
+
+  it('explains an empty "select all" when nothing found is the user’s own', async () => {
+    const { fixture, component, el } = setup();
+    http.expectOne(DAYS).flush(daysPage([mediaSummary('b', { mine: false })]));
+    component.selectAll();
+    http.expectOne(`${API}/media/ids`).flush([]);
+    await fixture.whenStable();
+    expect(el.textContent).toContain('None of these items are yours');
+  });
+
+  it('creates a new tag from the bulk bar, or uses the one with that name', async () => {
+    const { fixture, component, el } = setup();
+    http.expectOne(DAYS).flush(daysPage([mediaSummary('a')]));
+    component.startSelecting();
+    component.toggleSelected(component.items()[0]);
+    component.chooseBulkTag('new');
+    component.newTagName.set('  Summer  2024 ');
+    await fixture.whenStable();
+    button(el, 'Add tag').click();
+    const create = http.expectOne(`${API}/tags`);
+    expect(create.request.body).toEqual({ name: 'Summer 2024' });
+    create.flush(tag(9, 'Summer 2024'));
+    const add = http.expectOne(`${API}/media/bulk/tags`);
+    expect(add.request.body).toEqual({ mediaIds: ['a'], add: [9], remove: [] });
+    add.flush({ updated: 1 });
+    expect(component.bulkMessage()?.text).toBe('Added “Summer 2024” to 1 item.');
+
+    component.chooseBulkTag('new');
+    component.newTagName.set('beach');
+    component.addNamedTag();
+    const existing = http.expectOne(`${API}/media/bulk/tags`);
+    expect(existing.request.body).toEqual({ mediaIds: ['a'], add: [1], remove: [] });
+    existing.flush({ updated: 1 });
+  });
+
+  it('reloads after deleting items that are not on screen, and undoes it in batches', async () => {
+    const { component } = setup();
+    http.expectOne(DAYS).flush(daysPage([mediaSummary('id0')], null, { '2021-06-01': 600 }));
+    const ids = Array.from({ length: 600 }, (_, i) => `id${i}`);
+    component.selectAll();
+    http.expectOne(`${API}/media/ids`).flush(ids);
+    component.trashSelected();
+    http.expectOne(`${API}/media/bulk/trash`).flush({ updated: 500 });
+    http.expectOne(`${API}/media/bulk/trash`).flush({ updated: 100 });
+    http.expectOne(DAYS).flush(daysPage([]));
+    expect(component.trashed()).toEqual(ids);
+
+    component.undoTrash();
+    http.expectOne(`${API}/media/bulk/restore`).flush({ updated: 500 });
+    http.expectOne(`${API}/media/bulk/restore`).flush({ updated: 100 });
+    http.expectOne(DAYS).flush(daysPage([]));
+    expect(component.trashed()).toEqual([]);
+  });
+
   it('shows a load error with a retry', async () => {
     const { fixture, component, el } = setup();
     http
