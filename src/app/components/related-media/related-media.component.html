@@ -1,0 +1,86 @@
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+  <label [for]="'related-' + photos()[0].id" class="small">Related</label>
+  <select
+    [id]="'related-' + photos()[0].id"
+    class="form-select form-select-sm w-auto mw-100"
+    (change)="choice.set($any($event.target).value)"
+  >
+    @for (option of relations(); track option.key) {
+      <option [value]="option.key" [selected]="option.key === relation().key">
+        {{ option.label }}
+      </option>
+    }
+  </select>
+  <a
+    class="small"
+    routerLink="/"
+    [queryParams]="relation().query"
+    target="_blank"
+    rel="noopener noreferrer"
+    >Open in the library<i class="bi bi-box-arrow-up-right ms-1" aria-hidden="true"></i
+  ></a>
+</div>
+
+@if (error()) {
+  <div class="alert alert-danger py-2 small" role="alert">
+    {{ error() }}
+    <button type="button" class="btn btn-link btn-sm p-0 ms-1" (click)="load()">Try again</button>
+  </div>
+} @else if (!loading() && nothingElse()) {
+  <p class="text-body-secondary small mb-2">Nothing besides the photos of this group.</p>
+}
+
+<div class="related">
+  @for (item of items(); track item.id) {
+    @if (trashed().has(item.id)) {
+      <button
+        type="button"
+        class="tile"
+        [disabled]="busy()"
+        [attr.aria-label]="'Restore ' + label(item)"
+        (click)="restore.emit(item.id)"
+      >
+        <span class="placeholder-content"><i class="bi bi-trash" aria-hidden="true"></i>Undo</span>
+      </button>
+    } @else {
+      <button
+        type="button"
+        class="tile"
+        [class.own]="own().has(item.id)"
+        [attr.aria-label]="label(item) + (own().has(item.id) ? ' (in this group)' : '')"
+        [title]="own().has(item.id) ? 'In this group' : (item.title ?? '')"
+        (click)="open(item)"
+      >
+        @if (item.thumbUrl) {
+          <img [src]="item.thumbUrl" alt="" loading="lazy" />
+        } @else {
+          <span class="placeholder-content">
+            <i
+              class="bi fs-5"
+              [class.bi-lock-fill]="item.locked"
+              [class.bi-image]="!item.locked"
+              aria-hidden="true"
+            ></i
+            >{{ item.locked ? 'Sensitive' : 'No preview' }}
+          </span>
+        }
+        @if (item.type === 'VIDEO') {
+          <span class="video-badge" aria-hidden="true">
+            <i class="bi bi-play-fill"></i
+            >{{ item.durationMs ? formatDuration(item.durationMs) : '' }}
+          </span>
+        }
+      </button>
+    }
+  }
+</div>
+
+@if (loading()) {
+  <div class="spinner-border spinner-border-sm text-secondary mt-2" role="status">
+    <span class="visually-hidden">Loading related photos…</span>
+  </div>
+} @else if (nextCursor() && !error()) {
+  <button type="button" class="btn btn-outline-secondary btn-sm mt-2" (click)="load()">
+    Show more
+  </button>
+}

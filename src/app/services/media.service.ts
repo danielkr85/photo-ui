@@ -128,9 +128,24 @@ export class AdminMediaService {
     return this.http.put<MediaDetail>(`${this.baseUrl}/${id}/owner`, { ownerId });
   }
 
-  /** Photos that look alike; `distance` 0 (near-identical) to 10 (loose). */
+  /** Photos that look alike, without discarded suggestions; `distance` 0 (near-identical) to 10 (loose). */
   getSimilar(distance: number): Observable<SimilarPhotos> {
     return this.http.get<SimilarPhotos>(`${this.baseUrl}/similar`, { params: { distance } });
+  }
+
+  /** Discarded suggestions, latest first. */
+  getDismissedSimilar(): Observable<SimilarPhotos> {
+    return this.http.get<SimilarPhotos>(`${this.baseUrl}/similar/dismissals`);
+  }
+
+  /** Discards a suggestion: these photos (at least two) are never suggested together again. */
+  dismissSimilar(mediaIds: string[]): Observable<{ id: number }> {
+    return this.http.post<{ id: number }>(`${this.baseUrl}/similar/dismissals`, { mediaIds });
+  }
+
+  /** Lets a discarded suggestion come back. 404 if it already did. */
+  undismissSimilar(dismissalId: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/similar/dismissals/${dismissalId}`);
   }
 }
 

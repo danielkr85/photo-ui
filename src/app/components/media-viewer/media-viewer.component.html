@@ -29,9 +29,21 @@
       ></i>
     </button>
 
+    @if (zoom()) {
+      <button
+        type="button"
+        class="btn btn-dark btn-sm zoom-button"
+        (click)="toggleZoom()"
+        [attr.aria-label]="zoomed() ? 'Fit to screen' : 'Full quality'"
+        [title]="zoomed() ? 'Fit to screen (Z)' : 'Full quality (Z)'"
+      >
+        <i class="bi" [class.bi-zoom-in]="!zoomed()" [class.bi-zoom-out]="zoomed()"></i>
+      </button>
+    }
+
     @switch (state().kind) {
       @case ('loading') {
-        @if (thumbUrl(); as thumb) {
+        @if (!zoomed() && thumbUrl(); as thumb) {
           <img class="photo hero" [src]="thumb" alt="" (click)="toggleFullscreen()" />
         }
         <div class="spinner-border text-light position-absolute" role="status">
@@ -64,6 +76,32 @@
           preload="metadata"
           [attr.aria-label]="m.title ?? m.originalFilename"
         ></video>
+      } @else if (zoomed() && zoom(); as z) {
+        <div
+          #zoomArea
+          class="zoom-area"
+          tabindex="0"
+          role="group"
+          aria-label="Photo in full quality; scroll or drag to move around"
+          (scroll)="onZoomScroll(zoomArea)"
+          (pointerdown)="startDrag($event, zoomArea)"
+          (pointermove)="drag($event, zoomArea)"
+        >
+          <div class="zoom-photo" [style.width.px]="z.width" [style.aspect-ratio]="z.ratio">
+            <!-- The preview, enlarged, until the original has loaded (or instead of it). -->
+            <img [src]="z.previewUrl" [alt]="m.title ?? m.originalFilename" draggable="false" />
+            @if (z.originalUrl && original() !== 'failed') {
+              <img
+                [src]="z.originalUrl"
+                alt=""
+                draggable="false"
+                [class.invisible]="original() === 'loading'"
+                (load)="original.set('shown')"
+                (error)="original.set('failed')"
+              />
+            }
+          </div>
+        </div>
       } @else if (m.previewUrl ?? m.thumbUrl; as src) {
         <!-- The thumbnail stays underneath until the sharper preview has loaded. Tap: full screen. -->
         @if (!imageLoaded() && (thumbUrl() ?? m.thumbUrl); as thumb) {
@@ -94,6 +132,22 @@
         </p>
       }
     }
+
+    <div class="stage-notes">
+      @if (zoomed() && zoom(); as z) {
+        @if (!z.originalUrl || original() === 'failed') {
+          <span role="status">Preview only: the original can't be shown here, but downloaded.</span>
+        } @else if (original() === 'loading') {
+          <span role="status">
+            <i class="spinner-border spinner-border-sm me-1" aria-hidden="true"></i>Loading the
+            original…
+          </span>
+        }
+      }
+      @if (caption(); as text) {
+        <span>{{ text }}</span>
+      }
+    </div>
 
     @if (hasPrev()) {
       <button type="button" class="stage-button prev" (click)="prev.emit()" aria-label="Previous">
@@ -406,7 +460,7 @@
             >{{ m.sensitive ? 'Not sensitive' : 'Mark as sensitive' }}
           </button>
         }
-        @if (m.canTrash && !m.deletedAt) {
+        @if (m.canTrash && !m.deletedAt && allowTrash()) {
           @if (!confirmingTrash()) {
             <button
               type="button"
@@ -424,6 +478,11 @@
           }
         }
       </div>
+      @if (m.canTrash && !m.deletedAt && !allowTrash()) {
+        <p class="form-text mb-0">
+          This is the last photo of its group, so it can't be deleted here.
+        </p>
+      }
       @if (confirmingTrash()) {
         <div class="alert alert-warning py-2 small mt-3 mb-0" role="alert">
           <p class="mb-2">Move this item to the trash? You can restore it from there.</p>

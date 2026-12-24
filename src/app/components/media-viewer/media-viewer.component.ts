@@ -1,4 +1,5 @@
 import {
+  afterRenderEffect,
   Component,
   computed,
   DestroyRef,
@@ -38,6 +39,15 @@ import {
   formatDuration,
 } from '../../shared/format';
 
+/** Originals every current browser can show; others (HEIC, RAW) are zoomed through their preview. */
+const BROWSER_FORMATS: ReadonlySet<string> = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/gif',
+  'image/webp',
+  'image/avif',
+]);
+
 type Load =
   | { kind: 'loading' }
   | { kind: 'locked' }
@@ -46,7 +56,8 @@ type Load =
 
 /**
  * Full-screen view of one item: the preview, its details, and (for the owner only) metadata and tag editing.
- * Arrow keys move between items, Escape (or the browser's Back) closes, F or a tap on the photo toggles full screen.
+ * Arrow keys move between items, Escape (or the browser's Back) closes, F or a tap on the photo toggles full screen,
+ * Z shows the original pixel for pixel (and stays on, at the same spot, while moving between items).
  */
 @Component({
   selector: 'app-media-viewer',
@@ -71,6 +82,12 @@ export class MediaViewerComponent implements OnInit {
   readonly thumbUrl = input<string | null>(null);
   /** Every tag, for the tag picker. */
   readonly allTags = input<Tag[]>([]);
+  /** Shown on the photo, in full screen too, to tell similar items apart while stepping through them. */
+  readonly caption = input<string | null>(null);
+  /** Zooms every item to this many pixels wide, so copies of different sizes line up; null: its own width. */
+  readonly zoomWidth = input<number | null>(null);
+  /** False when this is the last copy of a picture, which mustn't be deleted. */
+  readonly allowTrash = input(true);
 
   readonly closed = output<void>();
   readonly prev = output<void>();
@@ -113,6 +130,23 @@ export class MediaViewerComponent implements OnInit {
   readonly confirmingTrash = signal(false);
   /** Full screen: the photo alone. The browser's own full screen where it allows it, else the page's. */
   readonly immersive = signal(false);
+  /** Full quality: the original, larger than the screen, to be dragged or scrolled around. */
+  readonly zoomed = signal(false);
+  readonly original = signal<'loading' | 'shown' | 'failed'>('loading');
+  /** What zooming shows; null for items that can't be zoomed. */
+  readonly zoom = computed(() => {
+    const m = this.media();
+    if (!m || m.type !== 'PHOTO' || !m.previewUrl || !m.width || !m.height) {
+      return null;
+    }
+    return {
+      // One image pixel per screen pixel.
+      width: (this.zoomWidth() ?? m.width) / (window.devicePixelRatio || 1),
+      ratio: `${m.width} / ${m.height}`,
+      previewUrl: m.previewUrl,
+      originalUrl: BROWSER_FORMATS.has(m.mimeType) ? m.originalUrl : null,
+    };
+  });
   readonly markingSensitive = signal(false);
   readonly actionError = signal<string | null>(null);
   /** Users to choose a new owner from (admins); null until asked for. */
@@ -153,10 +187,21 @@ export class MediaViewerComponent implements OnInit {
 
   private readonly closeButton = viewChild<ElementRef<HTMLButtonElement>>('closeButton');
   private readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
+  private readonly zoomArea = viewChild<ElementRef<HTMLElement>>('zoomArea');
+  /** The middle of the zoomed view, as fractions of the photo: kept when moving to the next item. */
+  private zoomCenter = { x: 0.5, y: 0.5 };
   /** Set when the browser's Back closed the viewer, so it doesn't go back a second time. */
   private poppedByBrowser = false;
 
   constructor() {
+    afterRenderEffect(() => {
+      const area = this.zoomArea()?.nativeElement;
+      if (area) {
+        const { x, y } = this.zoomCenter;
+        area.scrollLeft = x * area.scrollWidth - area.clientWidth / 2;
+        area.scrollTop = y * area.scrollHeight - area.clientHeight / 2;
+      }
+    });
     // toObservable needs the injection context; it emits once inputs are set.
     toObservable(computed(() => ({ id: this.mediaId(), reloads: this.reloads() })))
       .pipe(
@@ -184,6 +229,7 @@ export class MediaViewerComponent implements OnInit {
       .subscribe((state) => {
         this.load.set(state);
         this.imageLoaded.set(false);
+        this.original.set('loading');
         this.editing.set(false);
         this.tagError.set(null);
         this.newTag.set('');
@@ -274,6 +320,32 @@ export class MediaViewerComponent implements OnInit {
     }
   }
 
+  toggleZoom(): void {
+    this.zoomCenter = { x: 0.5, y: 0.5 };
+    this.zoomed.update((on) => !on);
+  }
+
+  onZoomScroll(area: HTMLElement): void {
+    this.zoomCenter = {
+      x: (area.scrollLeft + area.clientWidth / 2) / area.scrollWidth,
+      y: (area.scrollTop + area.clientHeight / 2) / area.scrollHeight,
+    };
+  }
+
+  /** Dragging with a mouse; fingers scroll natively. */
+  startDrag(event: PointerEvent, area: HTMLElement): void {
+    if (event.pointerType === 'mouse' && event.button === 0) {
+      area.setPointerCapture(event.pointerId);
+    }
+  }
+
+  drag(event: PointerEvent, area: HTMLElement): void {
+    if (area.hasPointerCapture(event.pointerId)) {
+      area.scrollLeft -= event.movementX;
+      area.scrollTop -= event.movementY;
+    }
+  }
+
   @HostListener('document:keydown', ['$event'])
   onKey(event: KeyboardEvent): void {
     const target = event.target as HTMLElement | null;
@@ -282,16 +354,24 @@ export class MediaViewerComponent implements OnInit {
       return;
     }
     if (event.key === 'Escape') {
-      if (this.immersive()) {
+      if (this.zoomed()) {
+        this.zoomed.set(false);
+      } else if (this.immersive()) {
         this.toggleFullscreen();
       } else {
         this.closed.emit();
       }
     } else if ((event.key === 'f' || event.key === 'F') && !event.ctrlKey && !event.metaKey) {
       this.toggleFullscreen();
+    } else if ((event.key === 'z' || event.key === 'Z') && !event.ctrlKey && !event.metaKey) {
+      if (this.zoomed() || this.zoom()) {
+        this.toggleZoom();
+      }
     } else if (event.key === 'ArrowLeft' && this.hasPrev()) {
+      event.preventDefault(); // or it would also scroll a zoomed photo
       this.prev.emit();
     } else if (event.key === 'ArrowRight' && this.hasNext()) {
+      event.preventDefault();
       this.next.emit();
     }
   }

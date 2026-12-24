@@ -77,6 +77,7 @@
 }
 
 .close-button,
+.zoom-button,
 .fullscreen-button {
   position: absolute;
   top: 0.75rem;
@@ -87,6 +88,62 @@
 .fullscreen-button {
   left: auto;
   right: 0.75rem;
+}
+
+.zoom-button {
+  left: auto;
+  right: 3.5rem;
+}
+
+/* Larger than the stage: scrolled by touch, wheel or dragging. */
+.zoom-area {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: auto;
+  color-scheme: dark; /* scrollbars that suit the dark stage */
+  scrollbar-width: thin;
+  cursor: grab;
+}
+
+.zoom-area:active {
+  cursor: grabbing;
+}
+
+.zoom-photo {
+  position: relative;
+  flex: none;
+  margin: auto; /* centres small photos without cutting off large ones */
+}
+
+.zoom-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.stage-notes {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  pointer-events: none;
+}
+
+.stage-notes span {
+  padding: 0.2rem 0.75rem;
+  border-radius: 1rem;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font-size: 0.85rem;
+  text-align: center;
 }
 
 /* The page's own full screen (also behind the browser's): the photo alone. */

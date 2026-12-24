@@ -45,7 +45,8 @@ src/app/
 │                        upload, login, profile, admin-users, admin-groups, admin-tags,
 │                        admin-scans (list + start form), admin-scan (one scan's report, imports and the file being read),
 │                        trash, admin-jobs (queue stats, failed/waiting/running/done, attempt details),
-│                        admin-usage (cloud usage, cost estimates, editable prices), admin-similar (near-duplicates)
+│                        admin-usage (cloud usage, cost estimates, editable prices), admin-similar (near-duplicates),
+│                        related-media (same day, tag or nearby days, for a group in admin-similar)
 ├── services/            all HTTP calls; one service per backend resource (AdminUserService in user.service.ts,
 │                        AdminGroupService in group.service.ts, TagService + AdminTagService in tag.service.ts,
 │                        MediaService + AdminMediaService in media.service.ts, UploadService, AdminJobService in
@@ -85,6 +86,11 @@ Video cells play their `clipUrl` while a mouse rests on them. The viewer shows t
 the preview in over it; opening and closing animate with view transitions (`media-hero`, set on one element at a
 time). It pushes a history entry so Back closes it, and has a full screen mode (F, the button or a tap on the photo;
 the browser's own full screen where available, the page's otherwise).
+"Full quality" (Z or the button) shows the original one image pixel per screen pixel, to drag or scroll around; it stays
+on, at the same spot, while stepping to other items. HEIC and RAW, which browsers can't show, zoom the preview.
+**Similar photos** opens the viewer on a group with `zoomWidth` (all copies the same size on screen, so stepping compares
+quality) and `allowTrash` (never the last copy). Discarding a suggestion is stored on the server; what was deleted or
+discarded on the page stays there, reduced, with Undo until the list loads again.
 
 ## Core Non-Negotiables
 

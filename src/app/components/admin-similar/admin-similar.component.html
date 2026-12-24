@@ -1,23 +1,50 @@
 <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
   <h2 class="h3 mb-0 me-auto">Similar photos</h2>
-  <label for="similarity" class="small">Show</label>
-  <select
-    id="similarity"
-    class="form-select form-select-sm w-auto"
-    [disabled]="loading()"
-    (change)="setDistance(+$any($event.target).value)"
-  >
-    @for (level of levels; track level.distance) {
-      <option [value]="level.distance" [selected]="level.distance === distance()">
-        {{ level.label }}
-      </option>
-    }
-  </select>
+  <div class="btn-group btn-group-sm" role="group" aria-label="Which suggestions to list">
+    <button
+      type="button"
+      class="btn btn-outline-secondary"
+      [class.active]="!showDiscarded()"
+      [attr.aria-pressed]="!showDiscarded()"
+      (click)="setShowDiscarded(false)"
+    >
+      Suggestions
+    </button>
+    <button
+      type="button"
+      class="btn btn-outline-secondary"
+      [class.active]="showDiscarded()"
+      [attr.aria-pressed]="showDiscarded()"
+      (click)="setShowDiscarded(true)"
+    >
+      Discarded
+    </button>
+  </div>
+  @if (!showDiscarded()) {
+    <label for="similarity" class="small">Show</label>
+    <select
+      id="similarity"
+      class="form-select form-select-sm w-auto"
+      [disabled]="loading()"
+      (change)="setDistance(+$any($event.target).value)"
+    >
+      @for (level of levels; track level.distance) {
+        <option [value]="level.distance" [selected]="level.distance === distance()">
+          {{ level.label }}
+        </option>
+      }
+    </select>
+  }
 </div>
 <p class="text-muted small mb-4">
-  Photos that look alike although their files differ, such as resized or re-compressed copies. The
-  largest comes first. Compare before deleting: burst shots can look alike too. Deleted photos go to
-  the <a routerLink="/trash">trash</a>.
+  @if (showDiscarded()) {
+    Suggestions you discarded, latest first. Suggest one again if it was a mistake.
+  } @else {
+    Photos that look alike although their files differ, such as resized or re-compressed copies. The
+    largest comes first. Click a photo to compare them full screen: the arrow keys switch between
+    the copies, Z zooms to full quality. Deleted photos go to the <a routerLink="/trash">trash</a>.
+    Discard a suggestion, such as a burst worth keeping, and it won't come back.
+  }
 </p>
 
 @if (error()) {
@@ -30,62 +57,196 @@
   </div>
 } @else if (report(); as r) {
   @if (r.groups.length === 0) {
-    <p class="text-muted">No similar photos found.</p>
+    <p class="text-muted">
+      {{ showDiscarded() ? 'No discarded suggestions.' : 'No similar photos found.' }}
+    </p>
   } @else {
     @if (r.totalGroups > r.groups.length) {
-      <p class="small">
-        Showing the first {{ r.groups.length }} of {{ r.totalGroups }} groups. Reload after cleaning
-        these up to see more.
-      </p>
+      <p class="small">Showing the first {{ r.groups.length }} of {{ r.totalGroups }} groups.</p>
     }
-    @for (group of r.groups; track group.photos[0].id) {
+    @for (group of r.groups; track key($index, group); let i = $index) {
+      @let groupKey = key(i, group);
       <section class="card mb-3" [attr.aria-label]="'Similar to ' + name(group.photos[0])">
-        <div class="card-body group">
-          @for (photo of group.photos; track photo.id; let first = $first) {
-            <div [class.trashed]="trashed().has(photo.id)">
-              @if (photo.locked) {
-                <button type="button" class="covered" (click)="unlock()">
-                  <i class="bi bi-lock-fill fs-3" aria-hidden="true"></i>Unlock
-                </button>
-              } @else {
-                <img [src]="photo.thumbUrl" [alt]="name(photo)" loading="lazy" />
-              }
-              <div class="small mt-2 text-break">
-                <strong>{{ name(photo) }}</strong>
-                @if (first) {
-                  <span class="badge text-bg-success ms-1">Largest</span>
-                }
-                <div class="text-body-secondary">
-                  {{ photo.width }} × {{ photo.height }} · {{ formatBytes(photo.sizeBytes) }}<br />
-                  {{ formatDateTime(photo.takenAt) }}<br />
-                  {{ photo.ownerName }}
+        @if (moved(group)) {
+          <div class="card-body py-2 d-flex flex-wrap align-items-center gap-2 small">
+            <span class="me-auto text-break" role="status">
+              {{ showDiscarded() ? 'Will be suggested again:' : 'Discarded:' }}
+              {{ name(group.photos[0]) }} ({{ group.mediaIds.length }} photos)
+            </span>
+            <button
+              type="button"
+              class="btn btn-outline-primary btn-sm"
+              [disabled]="busy()"
+              [attr.aria-label]="'Undo for ' + name(group.photos[0])"
+              (click)="showDiscarded() ? discard(group) : bringBack(group)"
+            >
+              Undo
+            </button>
+          </div>
+        } @else {
+          <div class="card-body">
+            <div class="group">
+              @for (photo of group.photos; track photo.id; let first = $first) {
+                <div [class.trashed]="trashed().has(photo.id)">
+                  @if (photo.locked) {
+                    <button type="button" class="covered" (click)="unlock()">
+                      <i class="bi bi-lock-fill fs-3" aria-hidden="true"></i>Unlock
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      class="picture"
+                      [disabled]="trashed().has(photo.id)"
+                      [attr.aria-label]="'View ' + name(photo)"
+                      (click)="view(group, photo)"
+                    >
+                      <img [src]="photo.thumbUrl" alt="" loading="lazy" />
+                    </button>
+                  }
+                  <div class="small mt-2 text-break">
+                    <strong>{{ name(photo) }}</strong>
+                    @if (first) {
+                      <span class="badge text-bg-success ms-1">Largest</span>
+                    }
+                    <div class="text-body-secondary">
+                      {{ photo.width }} × {{ photo.height }} · {{ fileType(photo) }} ·
+                      {{ formatBytes(photo.sizeBytes) }}<br />
+                      {{ formatDateTime(photo.takenAt) }}<br />
+                      {{ photo.ownerName }}
+                    </div>
+                    @for (tag of photo.tags; track tag.id) {
+                      <span class="badge me-1" [class]="tagColorClass(tag.id)">{{ tag.name }}</span>
+                    }
+                  </div>
+                  @if (trashed().has(photo.id)) {
+                    <button
+                      type="button"
+                      class="btn btn-outline-primary btn-sm mt-2"
+                      [disabled]="busy()"
+                      [attr.aria-label]="'Restore ' + name(photo)"
+                      (click)="setTrashed([photo.id], false)"
+                    >
+                      Undo
+                    </button>
+                  } @else if (!showDiscarded()) {
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                      <button
+                        type="button"
+                        class="btn btn-outline-danger btn-sm"
+                        [disabled]="busy() || !canTrash(group)"
+                        [attr.aria-label]="'Delete ' + name(photo)"
+                        (click)="setTrashed([photo.id], true)"
+                      >
+                        <i class="bi bi-trash me-1"></i>Delete
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-outline-secondary btn-sm"
+                        [disabled]="busy() || !canKeepOnly(group)"
+                        [attr.aria-label]="'Keep only ' + name(photo)"
+                        title="Delete the others shown in this group"
+                        (click)="keepOnly(group, photo)"
+                      >
+                        Keep only this
+                      </button>
+                    </div>
+                  }
                 </div>
-              </div>
-              @if (trashed().has(photo.id)) {
+              }
+            </div>
+            @if (group.mediaIds.length > group.photos.length) {
+              <p class="small text-body-secondary mt-3 mb-0">
+                Showing {{ group.photos.length }} of {{ group.mediaIds.length }} photos.
+              </p>
+            }
+            <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
+              @if (showDiscarded()) {
                 <button
                   type="button"
-                  class="btn btn-outline-primary btn-sm mt-2"
+                  class="btn btn-outline-primary btn-sm"
                   [disabled]="busy()"
-                  [attr.aria-label]="'Restore ' + name(photo)"
-                  (click)="setTrashed(photo, false)"
+                  (click)="bringBack(group)"
                 >
-                  Undo
+                  Suggest again
                 </button>
               } @else {
                 <button
                   type="button"
-                  class="btn btn-outline-danger btn-sm mt-2"
+                  class="btn btn-outline-secondary btn-sm"
                   [disabled]="busy() || !canTrash(group)"
-                  [attr.aria-label]="'Delete ' + name(photo)"
-                  (click)="setTrashed(photo, true)"
+                  title="Don't suggest these photos together again"
+                  (click)="discard(group)"
                 >
-                  <i class="bi bi-trash me-1"></i>Delete
+                  <i class="bi bi-x-lg me-1" aria-hidden="true"></i>Discard suggestion
+                </button>
+              }
+              <button
+                type="button"
+                class="btn btn-outline-secondary btn-sm"
+                [attr.aria-expanded]="relatedTo() === groupKey"
+                (click)="toggleRelated(groupKey)"
+              >
+                <i class="bi bi-images me-1" aria-hidden="true"></i>Related photos
+              </button>
+              @if (trashedIn(group).length > 1) {
+                <button
+                  type="button"
+                  class="btn btn-outline-primary btn-sm"
+                  [disabled]="busy()"
+                  (click)="setTrashed(trashedIn(group), false)"
+                >
+                  Undo all {{ trashedIn(group).length }} deletions
                 </button>
               }
             </div>
-          }
-        </div>
+            @if (relatedTo() === groupKey) {
+              <app-related-media
+                class="d-block mt-3"
+                [photos]="group.photos"
+                [trashed]="trashed()"
+                [busy]="busy()"
+                [(choice)]="relation"
+                (opened)="viewRelated($event)"
+                (restore)="setTrashed([$event], false)"
+              />
+            }
+          </div>
+        }
       </section>
     }
+    @if (!showDiscarded() && (handled() > 0 || r.totalGroups > r.groups.length)) {
+      <div class="d-flex flex-wrap align-items-center gap-3">
+        <span class="small" role="status">
+          {{ handled() }} of {{ r.groups.length }} groups on this page done.
+        </span>
+        <button
+          type="button"
+          class="btn btn-primary btn-sm"
+          [disabled]="busy() || handled() === 0"
+          (click)="load()"
+        >
+          Show what's left
+        </button>
+      </div>
+    }
   }
+}
+
+@if (viewing(); as v) {
+  <app-media-viewer
+    [mediaId]="v.id"
+    [hasPrev]="viewIndex() > 0"
+    [hasNext]="viewIndex() >= 0 && viewIndex() < v.items.length - 1"
+    [thumbUrl]="v.items[viewIndex()].thumbUrl"
+    [caption]="viewCaption()"
+    [zoomWidth]="v.zoomWidth"
+    [allowTrash]="viewAllowTrash()"
+    [allTags]="tags()"
+    (closed)="closeViewer()"
+    (prev)="step(-1)"
+    (next)="step(1)"
+    (changed)="onChanged($event)"
+    (tagCreated)="onTagCreated($event)"
+    (trashed)="onTrashed($event)"
+  />
 }

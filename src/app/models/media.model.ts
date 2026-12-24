@@ -154,12 +154,20 @@ export interface MediaFacets {
 export interface SimilarPhotos {
   /** May be more than `groups` holds. */
   totalGroups: number;
-  groups: { photos: SimilarPhoto[] }[];
+  groups: SimilarGroup[];
+}
+
+export interface SimilarGroup {
+  /** Set for a discarded suggestion; deleting the dismissal brings it back. */
+  dismissalId: number | null;
+  /** Every photo of the group; `photos` holds at most 50 of them. */
+  mediaIds: string[];
+  photos: SimilarPhoto[];
 }
 
 export interface SimilarPhoto {
   id: string;
-  /** Sensitive and sent without the PIN: the names and `thumbUrl` are null. */
+  /** Sensitive and sent without the PIN: the names and `thumbUrl` are null, `tags` is empty. */
   locked: boolean;
   originalFilename: string | null;
   title: string | null;
@@ -168,8 +176,12 @@ export interface SimilarPhoto {
   width: number | null;
   height: number | null;
   takenAt: string;
+  /** yyyy-MM-dd in the household time zone, for the `from`/`to` filters. */
+  day: string;
   ownerId: number;
   ownerName: string;
+  /** Sorted by name. */
+  tags: { id: number; name: string }[];
   thumbUrl: string | null;
 }
 

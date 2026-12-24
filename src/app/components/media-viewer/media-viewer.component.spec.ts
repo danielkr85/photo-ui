@@ -50,6 +50,37 @@ describe('MediaViewerComponent', () => {
     expect(el.querySelector('a[href*="originals/m1"]')?.textContent).toContain('Download original');
   });
 
+  it('zooms to the original, and stays zoomed on the next photo', async () => {
+    const { fixture, el } = await open(mediaDetail('m1'));
+    const press = async (key: string) => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key }));
+      await fixture.whenStable();
+    };
+    fixture.componentRef.setInput('zoomWidth', 5000);
+    await press('z');
+    const width = () => el.querySelector<HTMLElement>('.zoom-photo')?.style.width;
+    expect(width()).toBe('5000px');
+    const original = el.querySelector<HTMLImageElement>('.zoom-photo img[src*="originals/m1"]')!;
+    expect(original.classList).toContain('invisible');
+    original.dispatchEvent(new Event('load'));
+    await fixture.whenStable();
+    expect(original.classList).not.toContain('invisible');
+
+    // Browsers can't show HEIC: its preview is zoomed instead.
+    fixture.componentRef.setInput('mediaId', 'm2');
+    await fixture.whenStable();
+    http.expectOne(`${API}/media/m2`).flush(mediaDetail('m2', { mimeType: 'image/heic' }));
+    await fixture.whenStable();
+    expect(el.querySelectorAll('.zoom-photo img').length).toBe(1);
+    expect(el.textContent).toContain('Preview only');
+
+    let closed = false;
+    fixture.componentInstance.closed.subscribe(() => (closed = true));
+    await press('Escape');
+    expect(width()).toBeUndefined();
+    expect(closed).toBe(false);
+  });
+
   it('hides editing from people who are not the owner', async () => {
     const { el } = await open(
       mediaDetail('m1', {

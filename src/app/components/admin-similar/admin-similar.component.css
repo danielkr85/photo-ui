@@ -12,6 +12,23 @@
   background: var(--bs-secondary-bg);
 }
 
+.picture {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.picture:enabled {
+  cursor: zoom-in;
+}
+
+.picture:focus-visible {
+  outline: 3px solid var(--bs-primary);
+  outline-offset: 2px;
+}
+
 .covered {
   display: flex;
   flex-direction: column;
