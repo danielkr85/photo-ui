@@ -86,12 +86,41 @@
 
 .cell .check {
   position: absolute;
-  top: 6px;
-  left: 6px;
+  top: 0;
+  left: 0;
+  padding: 6px 12px 12px 6px; /* easier to hit */
   font-size: 1.3rem;
   line-height: 1;
   color: #fff;
   filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.8));
+}
+
+.cell .check.quick {
+  display: none;
+}
+
+@media (hover: hover) {
+  .cell:hover .check.quick {
+    display: block;
+    opacity: 0.85;
+  }
+
+  .cell .check.quick:hover {
+    opacity: 1;
+  }
+}
+
+/* A long press selects: no text selection, image menu or dragging instead. */
+.cell {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (pointer: coarse) {
+  .cell img {
+    -webkit-user-drag: none;
+  }
 }
 
 /* Marks what will be covered again once the lock is back on. */
@@ -115,6 +144,11 @@
 .cell.locked {
   cursor: not-allowed;
   opacity: 0.45;
+}
+
+/* As high with its "Select mine" link as without, so the list doesn't move when selecting starts. */
+.day-heading {
+  min-height: 1.75rem;
 }
 
 .bulk-bar {

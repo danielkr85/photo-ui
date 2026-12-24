@@ -72,6 +72,8 @@ the user scrolls), each showing a stable sample of 8 items and a "+N" tile that 
 `/media/summaries` call every 4 s. Day sections use `content-visibility: auto`. "Jump to" loads `/media/timeline`
 when opened and restarts the list from the chosen month's day cursor (not in the URL); the same timeline feeds the
 `timeline-scrubber` rail on the right (loaded with every new list; drag, click or arrow keys pick a month).
+Selecting starts with "Select", or from any item: a long press (`shared/long-press.directive.ts`), its check circle on
+hover, or Ctrl/Cmd+click (`quickSelect`, which keeps the item where it is on screen when the bulk bar appears).
 "Select all" (next to the match count while filtering, and in the bulk bar) loads `/media/ids` (the user's own matches,
 on screen or not); bulk tag, trash and restore calls go through `inBatches` (500 ids per request, the server's limit).
 **Sensitive items** (marked by the owner in the bulk bar or viewer) come from the server `locked`, without picture or

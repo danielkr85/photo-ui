@@ -45,11 +45,7 @@
       }
     </div>
   </div>
-  @if (selecting()) {
-    <button type="button" class="btn btn-outline-secondary btn-sm" (click)="stopSelecting()">
-      Done
-    </button>
-  } @else {
+  @if (!selecting()) {
     <button
       type="button"
       class="btn btn-outline-secondary btn-sm"
@@ -271,6 +267,10 @@
 @if (selecting()) {
   <div class="bulk-bar card shadow-sm mb-3">
     <div class="card-body py-2 d-flex flex-wrap align-items-center gap-2">
+      <!-- Here rather than in the page header: the bar stays in view while scrolling. -->
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="stopSelecting()">
+        Done
+      </button>
       <span class="me-2" aria-live="polite">
         <strong>{{ selected().size | number }}</strong> selected
         <span class="text-muted small d-none d-xxl-inline"
@@ -293,7 +293,7 @@
       @if (selected().size > 0) {
         <button
           type="button"
-          class="btn btn-link btn-sm"
+          class="btn btn-link btn-sm d-none d-sm-inline-block"
           (click)="clearSelection()"
           [disabled]="bulkSaving()"
         >
@@ -477,7 +477,7 @@
 
 @for (day of days(); track day.date) {
   <section class="day mb-4" [attr.aria-label]="day.label" [attr.data-date]="day.date">
-    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <div class="day-heading d-flex flex-wrap align-items-center gap-2 mb-2">
       <h3 class="h6 mb-0">{{ day.label }}</h3>
       <span class="small text-muted">{{ day.count }} {{ day.count === 1 ? 'item' : 'items' }}</span>
       @if (selecting()) {
@@ -494,6 +494,7 @@
     <div class="grid">
       @for (item of day.items; track item.id) {
         <button
+          #cell
           type="button"
           class="cell"
           [class.selected]="selected().has(item.id)"
@@ -509,7 +510,9 @@
           "
           [title]="selecting() && !item.mine ? 'Only the owner can tag this' : (item.title ?? '')"
           [attr.data-media-id]="item.id"
-          (click)="open(item)"
+          [appLongPress]="item.mine"
+          (longPress)="quickSelect(item, cell)"
+          (click)="open(item, cell, $event)"
           (pointerenter)="startPreview(item, $event)"
           (pointerleave)="stopPreview()"
         >
@@ -554,9 +557,12 @@
               }
             </span>
           }
-          @if (selecting() && item.mine) {
+          @if (item.mine) {
+            <!-- While not selecting, only shown to a mouse resting on the item: clicking it starts selecting. -->
             <i
               class="check bi"
+              [class.quick]="!selecting()"
+              title="Select"
               [class.bi-check-circle-fill]="selected().has(item.id)"
               [class.bi-circle]="!selected().has(item.id)"
               aria-hidden="true"

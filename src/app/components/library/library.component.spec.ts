@@ -11,7 +11,7 @@ import {
 import { BehaviorSubject } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { MediaSummary } from '../../models/media.model';
-import { mediaSummary, tag } from '../../testing/api-fixtures';
+import { mediaDetail, mediaSummary, tag } from '../../testing/api-fixtures';
 import { SensitiveService } from '../../services/sensitive.service';
 import { signIn, unlock } from '../../testing/sensitive-fixtures';
 import { filterFromParams, LibraryComponent } from './library.component';
@@ -507,5 +507,68 @@ describe('LibraryComponent', () => {
     TestBed.inject(SensitiveService).lock();
     await fixture.whenStable();
     http.expectOne(`${DAYS}&q=beach`).flush(daysPage([]));
+  });
+
+  it('starts selecting from an item: its check circle, Ctrl+click or a long press', async () => {
+    const { fixture, component, el } = setup();
+    http
+      .expectOne(DAYS)
+      .flush(daysPage([mediaSummary('a'), mediaSummary('b'), mediaSummary('c', { mine: false })]));
+    await fixture.whenStable();
+    const cell = (id: string) => el.querySelector<HTMLElement>(`[data-media-id="${id}"]`)!;
+    const click = (target: Element, init: PointerEventInit = {}) =>
+      target.dispatchEvent(new PointerEvent('click', { bubbles: true, ...init }));
+    const open = () => component.viewing();
+
+    click(cell('a').querySelector('.check')!, { pointerType: 'mouse' });
+    expect([...component.selected()]).toEqual(['a']);
+    await fixture.whenStable();
+    click(cell('b')); // now a plain click selects, as after pressing Select
+    expect([...component.selected()]).toEqual(['a', 'b']);
+    expect(open()).toBeNull();
+
+    // "Done" is in the bar that stays in view.
+    [...el.querySelectorAll<HTMLElement>('.bulk-bar button')]
+      .find((b) => b.textContent!.trim() === 'Done')!
+      .click();
+    expect(component.selecting()).toBe(false);
+    await fixture.whenStable();
+
+    click(cell('b'), { ctrlKey: true });
+    expect([...component.selected()]).toEqual(['b']);
+    component.stopSelecting();
+    await fixture.whenStable();
+
+    document.body.append(el);
+    vi.useFakeTimers();
+    try {
+      const press = (id: string) => {
+        cell(id).dispatchEvent(
+          new PointerEvent('pointerdown', { bubbles: true, isPrimary: true, pointerType: 'touch' }),
+        );
+        vi.advanceTimersByTime(500);
+        cell(id).dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      };
+      press('c'); // someone else's: can't be selected
+      expect(component.selecting()).toBe(false);
+      press('a');
+      click(cell('a')); // of letting go
+      expect([...component.selected()]).toEqual(['a']);
+    } finally {
+      vi.useRealTimers();
+    }
+    component.stopSelecting();
+    await fixture.whenStable();
+
+    // The circle isn't shown on touch screens until selecting: a tap there opens the item.
+    expect(cell('c').querySelector('.check')).toBeNull();
+    http.expectNone(`${API}/media/a`);
+    vi.stubGlobal('CSS', { escape: (id: string) => id }); // jsdom has none
+    click(cell('a').querySelector('.check')!, { pointerType: 'touch' });
+    vi.unstubAllGlobals();
+    expect(component.selecting()).toBe(false);
+    expect(open()).toBe('a');
+    await fixture.whenStable();
+    http.expectOne(`${API}/media/a`).flush(mediaDetail('a'));
   });
 });

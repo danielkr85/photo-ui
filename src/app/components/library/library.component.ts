@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   ApplicationRef,
   Component,
   computed,
@@ -6,6 +7,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   OnInit,
   signal,
   untracked,
@@ -34,6 +36,7 @@ import { UploadQueueService } from '../../services/upload-queue.service';
 import { inBatches } from '../../shared/batches';
 import { isIsoDate } from '../../shared/dates';
 import { formatDate, formatDuration, formatMonth } from '../../shared/format';
+import { LongPressDirective } from '../../shared/long-press.directive';
 import { MediaViewerComponent } from '../media-viewer/media-viewer.component';
 import { TimelineScrubberComponent } from '../timeline-scrubber/timeline-scrubber.component';
 
@@ -47,6 +50,14 @@ const PROCESSING_POLL_MS = 4000;
 
 function formatCount(n: number): string {
   return n.toLocaleString('en-US');
+}
+
+/** Clicking an item's check circle with a mouse, or the item itself with Ctrl or Cmd held (also Ctrl+Enter). */
+function startsSelecting(event: Event): boolean {
+  const { ctrlKey, metaKey, pointerType } = event as PointerEvent;
+  const onCheck = event.target instanceof Element && event.target.closest('.check') !== null;
+  // Touch screens don't show the circle until selecting, so a tap there opens the item like anywhere else.
+  return ctrlKey || metaKey || (onCheck && pointerType !== 'touch');
 }
 
 /** Library filters as they appear in the URL (so filtered views can be bookmarked and survive reloads). */
@@ -127,12 +138,19 @@ function toLibraryDay(day: MediaDay): LibraryDay {
  */
 @Component({
   selector: 'app-library',
-  imports: [DecimalPipe, RouterLink, MediaViewerComponent, TimelineScrubberComponent],
+  imports: [
+    DecimalPipe,
+    RouterLink,
+    LongPressDirective,
+    MediaViewerComponent,
+    TimelineScrubberComponent,
+  ],
   host: { '[class.with-scrubber]': 'showScrubber()' },
   templateUrl: './library.component.html',
   styleUrl: './library.component.css',
 })
 export class LibraryComponent implements OnInit {
+  private readonly injector = inject(Injector);
   protected readonly auth = inject(AuthService);
   private readonly mediaService = inject(MediaService);
   private readonly tagService = inject(TagService);
@@ -473,9 +491,13 @@ export class LibraryComponent implements OnInit {
 
   // --- viewer ---
 
-  open(item: MediaSummary): void {
+  open(item: MediaSummary, cell: HTMLElement, event: Event): void {
     if (this.selecting()) {
       this.toggleSelected(item);
+      return;
+    }
+    if (item.mine && startsSelecting(event)) {
+      this.quickSelect(item, cell);
       return;
     }
     if (item.locked) {
@@ -646,9 +668,41 @@ export class LibraryComponent implements OnInit {
     this.bulkMessage.set(null);
   }
 
+  /** Selects (or unselects) an item from anywhere in the list, starting to select if needed. */
+  quickSelect(item: MediaSummary, cell: HTMLElement): void {
+    if (!this.selecting()) {
+      this.stopPreview();
+      this.keepInPlace(cell);
+      this.startSelecting();
+    }
+    this.toggleSelected(item);
+  }
+
   stopSelecting(): void {
+    const days = [...this.host.nativeElement.querySelectorAll<HTMLElement>('.day')];
+    const shown = days.find((day) => day.getBoundingClientRect().bottom > 0);
+    if (shown && window.scrollY > 0) {
+      this.keepInPlace(shown);
+    }
     this.selecting.set(false);
     this.clearSelection();
+  }
+
+  /** The bulk bar pushes the list down when it appears; not every browser makes up for that by itself. */
+  private keepInPlace(element: HTMLElement): void {
+    const top = element.getBoundingClientRect().top;
+    afterNextRender(
+      () => {
+        // An item near the top of the screen moves down far enough not to end up behind the bar.
+        const bar = this.host.nativeElement.querySelector('.bulk-bar')?.getBoundingClientRect();
+        const wanted = bar ? Math.max(top, bar.bottom + 8) : top;
+        const moved = element.getBoundingClientRect().top - wanted;
+        if (moved) {
+          window.scrollTo({ top: window.scrollY + moved, behavior: 'instant' });
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   clearSelection(): void {
