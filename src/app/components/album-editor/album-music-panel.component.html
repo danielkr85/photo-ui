@@ -1,0 +1,123 @@
+<fieldset>
+  <legend class="h6">Music</legend>
+  <p class="form-text mt-0">It plays when someone opens the album; they can mute it.</p>
+  <div class="form-check mb-1">
+    <input
+      type="radio"
+      class="form-check-input"
+      name="music"
+      id="music-none"
+      [checked]="music().kind === 'NONE'"
+      (change)="choose('NONE')"
+    />
+    <label class="form-check-label" for="music-none">No music</label>
+  </div>
+  @for (tune of tunes; track tune.id) {
+    <div class="d-flex align-items-center mb-1">
+      <div class="form-check me-auto">
+        <input
+          type="radio"
+          class="form-check-input"
+          name="music"
+          [id]="'music-' + tune.id"
+          [checked]="music().kind === 'TUNE' && music().tune === tune.id"
+          (change)="choose('TUNE', tune.id)"
+        />
+        <label class="form-check-label" [for]="'music-' + tune.id">{{ tune.label }}</label>
+      </div>
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-secondary"
+        [attr.aria-label]="
+          (isPlaying({ kind: 'TUNE', tune: tune.id }) ? 'Stop ' : 'Listen to ') + tune.label
+        "
+        (click)="listen({ kind: 'TUNE', tune: tune.id })"
+      >
+        <i
+          class="bi"
+          [class]="isPlaying({ kind: 'TUNE', tune: tune.id }) ? 'bi-stop-fill' : 'bi-play-fill'"
+          aria-hidden="true"
+        ></i>
+      </button>
+    </div>
+  }
+  <div class="d-flex align-items-center mb-1">
+    <div class="form-check me-auto">
+      <input
+        type="radio"
+        class="form-check-input"
+        name="music"
+        id="music-songs"
+        [disabled]="!songs().length"
+        [checked]="music().kind === 'SONGS'"
+        (change)="choose('SONGS')"
+      />
+      <label class="form-check-label" for="music-songs">My own songs, one after the other</label>
+    </div>
+    @if (songs().length) {
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-secondary"
+        [attr.aria-label]="player.playing() === 'songs' ? 'Stop my songs' : 'Listen to my songs'"
+        (click)="listen({ kind: 'SONGS', tune: null })"
+      >
+        <i
+          class="bi"
+          [class]="player.playing() === 'songs' ? 'bi-stop-fill' : 'bi-play-fill'"
+          aria-hidden="true"
+        ></i>
+      </button>
+    }
+  </div>
+</fieldset>
+
+@if (player.error() ?? error(); as message) {
+  <div class="alert alert-danger py-2 my-2" role="alert">{{ message }}</div>
+}
+<ul class="list-group list-group-flush my-2">
+  @for (song of songs(); track song.id) {
+    <li class="list-group-item bg-transparent d-flex flex-wrap align-items-center gap-2 px-0">
+      <span class="small text-break me-auto"
+        >{{ song.filename }}
+        <span class="text-body-secondary">{{ formatBytes(song.sizeBytes) }}</span></span
+      >
+      @if (deleting() === song.id) {
+        <button type="button" class="btn btn-sm btn-danger" (click)="remove(song)">Delete</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="deleting.set(null)">
+          Keep
+        </button>
+      } @else {
+        <button
+          type="button"
+          class="btn btn-sm btn-outline-danger"
+          [attr.aria-label]="'Delete ' + song.filename"
+          (click)="deleting.set(song.id)"
+        >
+          <i class="bi bi-trash" aria-hidden="true"></i>
+        </button>
+      }
+    </li>
+  }
+</ul>
+@if (progress() !== null) {
+  <div
+    class="progress mb-2"
+    role="progressbar"
+    aria-label="Uploading the song"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    [attr.aria-valuenow]="(progress()! * 100).toFixed()"
+  >
+    <div class="progress-bar" [style.width.%]="progress()! * 100"></div>
+  </div>
+} @else {
+  <label class="form-label small mb-1" for="songFile">Add a song (MP3 or M4A)</label>
+  <input
+    #songFile
+    type="file"
+    id="songFile"
+    class="form-control form-control-sm"
+    accept=".mp3,.m4a,audio/mpeg,audio/mp4"
+    (change)="upload(songFile)"
+  />
+}

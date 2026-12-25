@@ -44,6 +44,8 @@ export class AuthService {
   readonly user = computed<User | null>(() => this.session()?.user ?? null);
   readonly isAuthenticated = computed(() => this.session() !== null);
   readonly isAdmin = computed(() => this.user()?.role === 'ADMIN');
+  /** An account that only sees albums: no library, uploads, trash, tags or PIN (the server answers 403 there). */
+  readonly albumsOnly = computed(() => this.user()?.role === 'ALBUM_VIEWER');
 
   login(credentials: LoginRequest): Observable<User> {
     return this.http

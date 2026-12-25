@@ -1,0 +1,182 @@
+/* Both pages lie on top of each other while turning. Each transition has an "out" half, played by the page being
+   left, and an "in" half, played by the one coming up. Going back swaps the halves and plays them in reverse. */
+.book {
+  display: grid;
+  /* Turning pages stay inside, or they would cover the navigation and make scrollbars come and go. */
+  overflow: clip;
+  border-radius: var(--book-radius, var(--bs-border-radius));
+  box-shadow: var(--bs-box-shadow);
+  perspective: 2400px;
+}
+
+.page {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--book-radius, var(--bs-border-radius));
+}
+
+.enter,
+.leave {
+  animation: 0.6s ease-in-out both;
+}
+
+.leave {
+  pointer-events: none;
+}
+
+.book.back .enter,
+.book.back .leave {
+  animation-direction: reverse;
+}
+
+[data-transition='fade']:not(.back) .leave,
+[data-transition='fade'].back .enter {
+  z-index: 1;
+  animation-name: fade-out;
+}
+[data-transition='fade']:not(.back) .enter,
+[data-transition='fade'].back .leave {
+  animation-name: fade-in;
+}
+
+[data-transition='turn']:not(.back) .leave,
+[data-transition='turn'].back .enter {
+  z-index: 1;
+  transform-origin: left;
+  animation-name: turn-out;
+}
+[data-transition='turn']:not(.back) .enter,
+[data-transition='turn'].back .leave {
+  animation-name: turn-in;
+}
+
+[data-transition='slide']:not(.back) .leave,
+[data-transition='slide'].back .enter {
+  animation-name: slide-out;
+}
+[data-transition='slide']:not(.back) .enter,
+[data-transition='slide'].back .leave {
+  animation-name: slide-in;
+}
+
+[data-transition='flip']:not(.back) .leave,
+[data-transition='flip'].back .enter {
+  animation-name: flip-out;
+}
+[data-transition='flip']:not(.back) .enter,
+[data-transition='flip'].back .leave {
+  animation-name: flip-in;
+}
+
+[data-transition='zoom']:not(.back) .leave,
+[data-transition='zoom'].back .enter {
+  z-index: 1;
+  animation-name: zoom-out;
+}
+[data-transition='zoom']:not(.back) .enter,
+[data-transition='zoom'].back .leave {
+  animation-name: zoom-in;
+}
+
+[data-transition='circle']:not(.back) .leave,
+[data-transition='circle'].back .enter {
+  animation-name: stay;
+}
+[data-transition='circle']:not(.back) .enter,
+[data-transition='circle'].back .leave {
+  z-index: 1;
+  animation-name: circle-in;
+}
+
+[data-transition='drop']:not(.back) .leave,
+[data-transition='drop'].back .enter {
+  z-index: 1;
+  animation-name: drop-out;
+}
+[data-transition='drop']:not(.back) .enter,
+[data-transition='drop'].back .leave {
+  animation-name: stay;
+}
+
+[data-transition='none'] .page {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book .page {
+    animation: none !important;
+  }
+}
+
+@keyframes stay {
+  from {
+    opacity: 1;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes turn-out {
+  to {
+    transform: rotateY(-100deg);
+  }
+}
+@keyframes turn-in {
+  from {
+    filter: brightness(0.5);
+  }
+}
+@keyframes slide-out {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes flip-out {
+  50%,
+  to {
+    transform: rotateY(-90deg);
+  }
+}
+@keyframes flip-in {
+  from,
+  50% {
+    transform: rotateY(90deg);
+  }
+}
+@keyframes zoom-out {
+  to {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+@keyframes zoom-in {
+  from {
+    transform: scale(0.8);
+  }
+}
+@keyframes circle-in {
+  from {
+    clip-path: circle(0);
+  }
+  to {
+    clip-path: circle(75%);
+  }
+}
+@keyframes drop-out {
+  to {
+    transform: translateY(115%) rotate(9deg);
+  }
+}

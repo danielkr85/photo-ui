@@ -17,31 +17,44 @@
 
       <div class="collapse navbar-collapse" id="mainNav" [class.show]="menuOpen()">
         <ul class="navbar-nav me-auto">
+          @if (!auth.albumsOnly()) {
+            <li class="nav-item">
+              <a
+                class="nav-link"
+                routerLink="/"
+                routerLinkActive="active"
+                [routerLinkActiveOptions]="{ exact: true }"
+                (click)="menuOpen.set(false)"
+                >Library</a
+              >
+            </li>
+          }
           <li class="nav-item">
             <a
               class="nav-link"
-              routerLink="/"
+              routerLink="/albums"
               routerLinkActive="active"
-              [routerLinkActiveOptions]="{ exact: true }"
               (click)="menuOpen.set(false)"
-              >Library</a
+              >Albums</a
             >
           </li>
-          <li class="nav-item">
-            <a
-              class="nav-link"
-              routerLink="/upload"
-              routerLinkActive="active"
-              (click)="menuOpen.set(false)"
-              >Upload
-              @if (uploads.counts().pending) {
-                <span class="badge text-bg-primary ms-1"
-                  >{{ uploads.counts().pending
-                  }}<span class="visually-hidden"> in progress</span></span
-                >
-              }
-            </a>
-          </li>
+          @if (!auth.albumsOnly()) {
+            <li class="nav-item">
+              <a
+                class="nav-link"
+                routerLink="/upload"
+                routerLinkActive="active"
+                (click)="menuOpen.set(false)"
+                >Upload
+                @if (uploads.counts().pending) {
+                  <span class="badge text-bg-primary ms-1"
+                    >{{ uploads.counts().pending
+                    }}<span class="visually-hidden"> in progress</span></span
+                  >
+                }
+              </a>
+            </li>
+          }
         </ul>
 
         <ul class="navbar-nav">
@@ -118,9 +131,13 @@
                   >Profile</a
                 >
               </li>
-              <li>
-                <a class="dropdown-item" routerLink="/trash" (click)="menuOpen.set(false)">Trash</a>
-              </li>
+              @if (!auth.albumsOnly()) {
+                <li>
+                  <a class="dropdown-item" routerLink="/trash" (click)="menuOpen.set(false)"
+                    >Trash</a
+                  >
+                </li>
+              }
               @if (auth.isAdmin()) {
                 <li>
                   <a class="dropdown-item" routerLink="/admin/users" (click)="menuOpen.set(false)"

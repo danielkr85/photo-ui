@@ -1,0 +1,64 @@
+.albums {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 1.25rem;
+}
+
+.album {
+  overflow: hidden;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  font-size: 3rem;
+}
+
+/* On the page's own colour, whatever it is. */
+.cover i {
+  color: #fff;
+  mix-blend-mode: difference;
+}
+
+.cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.album:has(.cover:focus-visible) {
+  outline: 3px solid var(--bs-primary);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .album:hover {
+    transform: translateY(-4px);
+    box-shadow:
+      0 0 0 3px var(--bs-primary),
+      0 0.75rem 1.5rem rgba(var(--app-shadow-rgb), 0.3);
+  }
+
+  .album:hover .cover img {
+    transform: scale(1.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .album,
+  .cover img {
+    transition: none;
+  }
+
+  .album:hover,
+  .album:hover .cover img {
+    transform: none;
+  }
+}

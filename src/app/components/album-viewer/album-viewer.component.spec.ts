@@ -1,0 +1,174 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { environment } from '../../../environments/environment';
+import { SensitiveService } from '../../services/sensitive.service';
+import { album, albumItem, mediaElement } from '../../testing/api-fixtures';
+import { FakeAudioContext } from '../../testing/audio-fixtures';
+import { signIn, unlock } from '../../testing/sensitive-fixtures';
+import { AlbumViewerComponent } from './album-viewer.component';
+
+const URL = `${environment.apiUrl}/albums/a1`;
+
+describe('AlbumViewerComponent', () => {
+  beforeEach(() => {
+    FakeAudioContext.allowed = true;
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function setup() {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'albums/:id', component: AlbumViewerComponent }]),
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl('/albums/a1', AlbumViewerComponent);
+    const root = harness.routeNativeElement as HTMLElement;
+    const settle = async () => {
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    };
+    return { http, component, root, settle };
+  }
+
+  const shared = () =>
+    album(
+      'a1',
+      [
+        [mediaElement('e1', 'm1', { caption: 'The tree' })],
+        [mediaElement('e2', 'v1'), mediaElement('e3', 's1')],
+      ],
+      {
+        mine: false,
+        canEdit: false,
+        ownerName: 'Carol',
+        sharing: null,
+        music: { kind: 'TUNE', tune: 'jingle-bells' },
+        items: [
+          albumItem('m1'),
+          albumItem('v1', { type: 'VIDEO', clipUrl: 'https://bucket.example/clip.mp4' }),
+          albumItem('s1', { sensitive: true, locked: true, thumbUrl: null, previewUrl: null }),
+        ],
+      },
+    );
+
+  it('turns pages and opens photos without asking the library for them', async () => {
+    const { http, component, root, settle } = await setup();
+    http.expectOne(URL).flush(shared());
+    await settle();
+    expect(root.textContent).toContain('By Carol');
+    expect(root.querySelector('a[href$="/edit"]')).toBeNull();
+
+    root.querySelector<HTMLElement>('app-album-page button')!.click();
+    await settle();
+    const dialog = root.querySelector('dialog')!;
+    expect(dialog.querySelector('img')!.src).toContain('m1/preview.webp');
+    expect(dialog.textContent).toContain('The tree');
+
+    // The video's copy isn't ready: its silent clip, and why.
+    component.step(1);
+    await settle();
+    expect(dialog.querySelector('video')!.src).toContain('clip.mp4');
+    expect(dialog.textContent).toContain('still being prepared');
+
+    component.popped();
+    await settle();
+    expect(root.querySelector('dialog')).toBeNull();
+    expect(root.textContent).toContain('Page 2 of 2'); // where the video is
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+    await settle();
+    expect(root.textContent).toContain('Page 1 of 2');
+    http.verify();
+  });
+
+  it('plays on opening, can be muted, and waits for a click where the browser insists', async () => {
+    FakeAudioContext.allowed = false; // loaded directly, nothing clicked yet
+    const { http, component, root, settle } = await setup();
+    http.expectOne(URL).flush(shared());
+    await settle();
+    const speaker = () => root.querySelector<HTMLElement>('[data-sound]')!;
+    expect(speaker().getAttribute('aria-label')).toBe('Play sound');
+    expect(speaker().textContent).toContain('Tap for sound');
+
+    FakeAudioContext.allowed = true;
+    document.body.click();
+    await settle();
+    expect(FakeAudioContext.last.state).toBe('running');
+    expect(speaker().getAttribute('aria-label')).toBe('Mute');
+    speaker().click();
+    await settle();
+    expect(FakeAudioContext.last.state).toBe('suspended');
+    expect(speaker().getAttribute('aria-label')).toBe('Unmute');
+
+    // Muted stays muted after a video, which silences the music by itself.
+    component.music.hold(true);
+    component.music.hold(false);
+    expect(FakeAudioContext.last.state).toBe('suspended');
+    speaker().click();
+    expect(FakeAudioContext.last.state).toBe('running');
+    component.music.hold(true);
+    expect(FakeAudioContext.last.state).toBe('suspended');
+    component.music.hold(false);
+    expect(FakeAudioContext.last.state).toBe('running');
+    http.verify();
+  });
+
+  it('turns pages with their transitions, backwards the other way round, also in full screen', async () => {
+    const { http, root, settle } = await setup();
+    const loaded = shared();
+    loaded.pages[1].transition = 'slide';
+    http.expectOne(URL).flush(loaded);
+    await settle();
+    const press = async (key: string) => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key }));
+      await settle();
+    };
+    const book = root.querySelector('.book')!;
+    expect(book.getAttribute('data-transition')).toBe('fade');
+    await press('f');
+    expect(root.querySelector('.show.full')).not.toBeNull();
+    await press('ArrowRight');
+    expect(book.getAttribute('data-transition')).toBe('slide');
+    expect(book.classList).not.toContain('back');
+    expect(root.querySelector('.pages')!.textContent).toBe('2 / 2');
+    await press('ArrowLeft');
+    expect(book.getAttribute('data-transition')).toBe('slide');
+    expect(book.classList).toContain('back');
+    await press('Escape');
+    expect(root.querySelector('.show.full')).toBeNull();
+    http.verify();
+  });
+
+  it('asks for the PIN for sensitive photos, and covers them again', async () => {
+    const { http, component, root, settle } = await setup();
+    signIn();
+    http.expectOne(URL).flush(shared());
+    await settle();
+    component.turn(1);
+    await settle();
+    const locked = root.querySelector<HTMLElement>('[aria-label^="Sensitive, locked"]')!;
+    locked.click();
+    expect(TestBed.inject(SensitiveService).prompt()).not.toBeNull();
+    expect(root.querySelector('dialog')).toBeNull();
+
+    unlock();
+    await settle();
+    const open = shared();
+    open.items[2] = albumItem('s1', { sensitive: true });
+    http.expectOne(URL).flush(open);
+    await settle();
+    expect(root.querySelector('img[src*="s1/preview"]')).not.toBeNull();
+
+    TestBed.inject(SensitiveService).lock();
+    await settle();
+    expect(root.querySelector('img[src*="s1/preview"]')).toBeNull();
+    http.verify();
+  });
+});

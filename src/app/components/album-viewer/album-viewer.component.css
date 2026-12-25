@@ -1,0 +1,134 @@
+/* The whole page fits on the screen, below the navigation and the title. */
+app-album-book {
+  display: block;
+  width: min(100%, (100dvh - 15rem) * 4 / 3);
+  min-width: min(100%, 20rem);
+  margin-inline: auto;
+}
+
+.description {
+  white-space: pre-line;
+}
+
+/* The page's own full screen, also behind the browser's (iPhones only have this one). Dark in every theme, like the
+   library's viewer. */
+.show.full {
+  position: fixed;
+  z-index: 1040;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  background: #000;
+  color: #fff;
+}
+
+.full app-album-book {
+  --book-radius: 0;
+  width: min(100vw, 100dvh * 4 / 3);
+}
+
+.pages {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 0.75rem;
+  padding: 0.1rem 0.75rem;
+  border-radius: 1rem;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+/* Draws the eye when an album opens; five seconds at most. */
+.sound {
+  animation: pulse 1s ease-out 5;
+}
+
+@keyframes pulse {
+  from {
+    box-shadow: 0 0 0 0 rgba(var(--bs-primary-rgb), 0.7);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+  to {
+    box-shadow: 0 0 0 0.9rem rgba(var(--bs-primary-rgb), 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sound {
+    animation: none;
+  }
+}
+
+.lightbox {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: rgba(0, 0, 0, 0.94);
+  color: #fff;
+}
+
+.lightbox[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lightbox img,
+.lightbox video {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.info {
+  position: absolute;
+  bottom: 1rem;
+  max-width: 90%;
+  margin: 0;
+  padding: 0.25rem 1rem;
+  border-radius: 1rem;
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.control {
+  position: absolute;
+  z-index: 2;
+  width: 3rem;
+  height: 3rem;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 1.3rem;
+}
+
+.control:hover:enabled,
+.control:focus-visible {
+  background: #fff;
+  color: #000;
+}
+
+.control:disabled {
+  opacity: 0.35;
+}
+
+.closer {
+  top: 0.75rem;
+  right: 0.75rem;
+}
+
+.speaker {
+  top: 0.75rem;
+  right: 4.5rem;
+}
+
+.before {
+  left: 0.75rem;
+}
+
+.after {
+  right: 0.75rem;
+}

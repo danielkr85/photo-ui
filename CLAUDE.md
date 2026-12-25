@@ -46,10 +46,13 @@ src/app/
 │                        admin-scans (list + start form), admin-scan (one scan's report, imports and the file being read),
 │                        trash, admin-jobs (queue stats, failed/waiting/running/done, attempt details),
 │                        admin-usage (cloud usage, cost estimates, editable prices), admin-similar (near-duplicates),
-│                        related-media (same day, tag or nearby days, for a group in admin-similar)
+│                        related-media (same day, tag or nearby days, for a group in admin-similar),
+│                        albums (list + start), album-page (draws a page: view, edit, thumb), album-book (turns
+│                        between pages with their transitions), album-viewer,
+│                        album-editor (canvas, its panels, and AlbumEditorStore), color-picker
 ├── services/            all HTTP calls; one service per backend resource (AdminUserService in user.service.ts,
 │                        AdminGroupService in group.service.ts, TagService + AdminTagService in tag.service.ts,
-│                        MediaService + AdminMediaService in media.service.ts, UploadService, AdminJobService in
+│                        MediaService + AdminMediaService in media.service.ts, AlbumService, UploadService, AdminJobService in
 │                        job.service.ts, AdminScanService in scan.service.ts, AdminUsageService in usage.service.ts), plus ThemeService,
 │                        UploadQueueService (root-scoped upload queue: hash → start → parts to S3 → complete;
 │                        also uploads browser-scan items via the scan; cleared on sign-out) and
@@ -58,14 +61,17 @@ src/app/
 │                        importing in this tab; cleared on sign-out)
 ├── models/              TS types mirroring backend DTOs, plus small pure helpers (apiErrorMessage)
 ├── interceptors/        auth.interceptor.ts (bearer token, refresh-and-retry, credentials on /auth)
-├── guards/              authGuard, adminGuard, guestGuard
+├── guards/              authGuard, adminGuard, guestGuard, libraryGuard (albums-only accounts → /albums)
 ├── shared/              dates.ts, form-errors.ts, format.ts (sizes, local dates),
-│                        batches.ts (bulk calls 500 ids at a time), hash.ts (chunked SHA-256 with hash-wasm)
+│                        batches.ts (bulk calls 500 ids at a time), hash.ts (chunked SHA-256 with hash-wasm),
+│                        album-themes.ts (themes, frames, patterns, fonts), album-tunes.ts (carols as notes),
+│                        album-geometry.ts (move, size, turn, restack)
 └── testing/             fixtures for specs (auth-fixtures.ts, api-fixtures.ts)
 ```
 Routes (`app.routes.ts`) are lazy `loadComponent`s. Everything except `/login` sits under the `authGuard` parent;
 admin pages (`/admin/users`, `/admin/groups`, `/admin/tags`, `/admin/scans`, `/admin/scans/:id`, `/admin/jobs`,
-`/admin/similar`, `/admin/usage`) also need `adminGuard`. `/upload` is the upload page, `/trash` the trash.
+`/admin/similar`, `/admin/usage`) also need `adminGuard`. `/upload` is the upload page, `/trash` the trash; `/albums`,
+`/albums/:id` and `/albums/:id/edit` the albums.
 Library filters live in the URL query (`q`, `type`, `from`, `to`, `tags`, `tagMode`, `owner`, `untagged`, `camera`,
 `hasLocation`); the library reloads when they change. It loads **days** (`/media/days`, 10 days per request as
 the user scrolls), each showing a stable sample of 8 items and a "+N" tile that loads the whole day
@@ -91,6 +97,15 @@ on, at the same spot, while stepping to other items. HEIC and RAW, which browser
 **Similar photos** opens the viewer on a group with `zoomWidth` (all copies the same size on screen, so stepping compares
 quality) and `allowTrash` (never the last copy). Discarding a suggestion is stored on the server; what was deleted or
 discarded on the page stays there, reduced, with Undo until the list loads again.
+
+**Albums**: a page is 1200 × 900 units; `album-page` scales it with CSS alone (`--u` = a 1200th of the container's
+width), so every size on it is `calc(var(--u) * n)`. The viewer uses only what `GET /albums/{id}` returned: people an
+album is shared with get 404 from `/media/{id}`. In the editor every change goes through `AlbumEditorStore.change()`
+(undo and autosave; one save at a time, with the `version` of the last). To add a theme: an entry in
+`shared/album-themes.ts`, its SVGs in `public/album/stickers/<id>/`, and CSS for new frames in
+`album-page.component.css`. Page transitions are CSS in `album-book.component.css` (an out and an in half each; back plays
+them reversed). Built-in tunes are notes played with Web Audio (`AlbumMusicService`). Music starts when an album opens; where
+the browser holds it back (`waiting`), with the first click or key. Page colours are the album maker's, so they don't follow the palette.
 
 ## Core Non-Negotiables
 
@@ -129,6 +144,7 @@ discarded on the page stays there, reduced, with Undo until the list loads again
 
 ### Sharing model (mirror the backend; the server enforces it anyway)
 - A user sees: their own items, everything if ADMIN, and items carrying a tag granted to one of their groups.
+- Roles: ALBUM_VIEWER (only albums, no PIN: `auth.albumsOnly()`), USER (library, PIN, makes and shares albums), ADMIN.
 - Only an item's owner edits its tags and metadata. Hide or disable those controls for everyone else.
 - The owner and admins delete (`canTrash`). Deleting moves to the trash: it asks for confirmation in place (no
   `confirm()` dialogs) and still offers Undo.
@@ -213,6 +229,7 @@ Stop every process you started (by PID) afterwards. Never touch a server you did
   (no justified layout yet) and the viewer is an overlay without its own URL.
 - Checked in headless Edge against a throwaway backend with MinIO (light and dark, 1280px and 390px): login,
   upload (including duplicates), library, viewer with tagging, bulk tagging, tag sharing, admin users/groups,
-  server and browser scans with import, video playback (HEVC via the H.264 copy).
+  server and browser scans with import, video playback (HEVC via the H.264 copy), albums (building one with real mouse
+  and touch input, sharing, viewing as an albums-only account, under the live CSP).
   Uploading in the browser uses `DOM.setFileInputFiles` over the DevTools protocol. Profile is covered by its
   inherited behaviour only.

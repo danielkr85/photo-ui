@@ -1,0 +1,84 @@
+<h3 class="h6">Who sees this album</h3>
+<p class="form-text mt-0">
+  They can look at it but not change it, and find its photos only here, not in their library.
+</p>
+@if (error()) {
+  <div class="alert alert-danger py-2" role="alert">{{ error() }}</div>
+}
+@if (options(); as o) {
+  <fieldset class="mb-3">
+    <legend class="small fw-bold mb-1">Groups</legend>
+    @for (group of o.groups; track group.id) {
+      <div class="form-check">
+        <input
+          type="checkbox"
+          class="form-check-input"
+          [id]="'share-group-' + group.id"
+          [checked]="groupIds().has(group.id)"
+          (change)="toggle('groupIds', group.id)"
+        />
+        <label class="form-check-label" [for]="'share-group-' + group.id">{{ group.name }}</label>
+      </div>
+    } @empty {
+      <p class="small text-body-secondary mb-0">There are no groups.</p>
+    }
+  </fieldset>
+  <fieldset class="mb-3">
+    <legend class="small fw-bold mb-1">People</legend>
+    @for (user of o.users; track user.id) {
+      <div class="form-check">
+        <input
+          type="checkbox"
+          class="form-check-input"
+          [id]="'share-user-' + user.id"
+          [checked]="userIds().has(user.id)"
+          (change)="toggle('userIds', user.id)"
+        />
+        <label class="form-check-label" [for]="'share-user-' + user.id">{{ user.name }}</label>
+      </div>
+    } @empty {
+      <p class="small text-body-secondary mb-0">There is nobody else.</p>
+    }
+  </fieldset>
+  <button
+    type="button"
+    class="btn btn-primary btn-sm mb-3"
+    [disabled]="saving() || !changed()"
+    (click)="save()"
+  >
+    {{ changed() ? 'Save sharing' : 'Sharing saved' }}
+  </button>
+} @else if (!error()) {
+  <div class="spinner-border spinner-border-sm text-secondary" role="status">
+    <span class="visually-hidden">Loading…</span>
+  </div>
+}
+@if (notOpened(); as count) {
+  <div class="alert alert-info py-2 small">
+    {{ count === 1 ? '1 item belongs' : count + ' items belong' }} to someone other than the album's
+    owner. Only people who can see {{ count === 1 ? 'it' : 'them' }} in their library anyway will
+    see {{ count === 1 ? 'it' : 'them' }} here.
+  </div>
+}
+@if (sensitiveCount()) {
+  <div class="alert alert-info py-2 small">
+    Sensitive items stay covered until people enter their own PIN. Albums-only accounts have none
+    and won't see them at all.
+  </div>
+}
+
+<hr />
+@if (confirming()) {
+  <p class="small mb-2">
+    Delete this album for everyone? Its photos and videos stay in the library; songs you added are
+    removed.
+  </p>
+  <button type="button" class="btn btn-danger btn-sm me-2" (click)="remove()">Delete album</button>
+  <button type="button" class="btn btn-outline-secondary btn-sm" (click)="confirming.set(false)">
+    Keep it
+  </button>
+} @else {
+  <button type="button" class="btn btn-outline-danger btn-sm" (click)="confirming.set(true)">
+    Delete album…
+  </button>
+}

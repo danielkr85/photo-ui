@@ -1,0 +1,177 @@
+.title {
+  flex: 1 1 14rem;
+  max-width: 28rem;
+  font-weight: 700;
+}
+
+/* Page units as in album-page.component.css, for the selection drawn over the page. */
+.stage {
+  --u: calc(100cqw / 1200);
+  position: relative;
+  container-type: inline-size;
+}
+
+.stage.dropping {
+  outline: 4px dashed var(--bs-primary);
+  outline-offset: 4px;
+}
+
+.hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 2rem;
+  pointer-events: none;
+  text-align: center;
+}
+
+.hint span {
+  padding: 0.5rem 1rem;
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-body-bg);
+}
+
+.selection {
+  position: absolute;
+  outline: 2px solid #fff;
+  box-shadow: 0 0 0 4px #1769d2;
+  cursor: move;
+  touch-action: none;
+}
+
+/* Easier to hit than it looks: the visible dot is inside. */
+.handle {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: -14px;
+  touch-action: none;
+}
+
+.handle::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #1769d2;
+}
+
+/* The whole edge sizes, not just its dot. */
+.handle.side {
+  width: 16px;
+  height: 100%;
+  margin: 0 -8px;
+}
+
+.handle.level {
+  width: 100%;
+  height: 16px;
+  margin: -8px 0;
+}
+
+.handle.side::before,
+.handle.level::before {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+}
+
+/* Corners win where they meet the edges. */
+.handle:not(.side, .level) {
+  z-index: 1;
+}
+
+@media (pointer: coarse) {
+  .handle.side {
+    width: 28px;
+    margin: 0 -14px;
+  }
+
+  .handle.level {
+    height: 28px;
+    margin: -14px 0;
+  }
+}
+
+.stage.busy .selection,
+.stage.busy .handle {
+  cursor: inherit !important;
+}
+
+.preview {
+  --book-radius: 0;
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bs-body-bg);
+}
+
+.turn {
+  top: -36px;
+  left: 50%;
+  cursor: grab;
+}
+
+.turn::before {
+  display: none;
+}
+
+.turn i {
+  padding: 0 5px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #1769d2;
+  color: #fff;
+}
+
+.strip {
+  display: flex;
+  gap: 0.75rem;
+  padding: 4px 4px 0.75rem;
+  overflow-x: auto;
+}
+
+.mini {
+  flex: 0 0 104px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
+.mini app-album-page,
+.plus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--bs-border-radius-sm);
+  pointer-events: none;
+}
+
+.mini app-album-page {
+  display: block;
+}
+
+.plus {
+  border: 2px dashed var(--bs-border-color);
+}
+
+.mini[aria-current] app-album-page,
+.mini:focus-visible app-album-page {
+  outline: 3px solid var(--bs-primary);
+}
+
+.panel {
+  max-height: 70vh;
+  overflow-y: auto;
+}

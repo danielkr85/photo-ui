@@ -13,6 +13,10 @@ export const authGuard: CanActivateFn = (_route, state) =>
 export const adminGuard: CanActivateFn = () =>
   inject(AuthService).isAdmin() || inject(Router).createUrlTree(['/']);
 
+/** The library, uploads, trash and album editor: albums-only accounts go to their albums instead. */
+export const libraryGuard: CanActivateFn = () =>
+  !inject(AuthService).albumsOnly() || inject(Router).createUrlTree(['/albums']);
+
 /** The login page: already signed-in users go to the dashboard. */
 export const guestGuard: CanActivateFn = () =>
   !inject(AuthService).isAuthenticated() || inject(Router).createUrlTree(['/']);

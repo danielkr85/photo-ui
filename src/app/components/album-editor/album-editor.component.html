@@ -1,0 +1,202 @@
+@if (store.content(); as content) {
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <a class="btn btn-outline-secondary btn-sm" [routerLink]="['/albums', store.album()!.id]">
+      <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Done
+    </a>
+    <input
+      type="text"
+      class="form-control title"
+      aria-label="Album title"
+      [maxLength]="titleMax"
+      [class.is-invalid]="!content.title.trim()"
+      [value]="content.title"
+      (input)="setTitle($any($event.target).value)"
+    />
+    <span class="small text-body-secondary me-auto" role="status">{{ status() }}</span>
+    <button
+      type="button"
+      class="btn btn-outline-secondary btn-sm"
+      aria-label="Undo"
+      title="Undo (Ctrl+Z)"
+      [disabled]="!store.canUndo()"
+      (click)="store.undo()"
+    >
+      <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+    </button>
+    <button
+      type="button"
+      class="btn btn-outline-secondary btn-sm"
+      aria-label="Redo"
+      title="Redo (Ctrl+Y)"
+      [disabled]="!store.canRedo()"
+      (click)="store.redo()"
+    >
+      <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+    </button>
+    <button type="button" class="btn btn-outline-secondary btn-sm" (click)="store.addText()">
+      <i class="bi bi-fonts me-1" aria-hidden="true"></i>Add text
+    </button>
+  </div>
+
+  @if (store.saveError(); as message) {
+    <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2 py-2" role="alert">
+      <span class="me-auto">{{ message }}</span>
+      @if (store.saveState() === 'conflict') {
+        <button type="button" class="btn btn-danger btn-sm" (click)="load()">
+          Reload, dropping my last change
+        </button>
+      } @else {
+        <button type="button" class="btn btn-outline-danger btn-sm" (click)="retry()">
+          Try again
+        </button>
+      }
+      @if (leaveBlocked()) {
+        <button type="button" class="btn btn-outline-danger btn-sm" (click)="leaveWithoutSaving()">
+          Leave without saving
+        </button>
+      }
+    </div>
+  }
+  @if (store.notice(); as notice) {
+    <div class="alert alert-warning py-2" role="status">{{ notice }}</div>
+  }
+
+  <div class="row g-3">
+    <div class="col-lg-8">
+      <div
+        #stage
+        class="stage shadow"
+        [class.dropping]="dropping()"
+        [class.busy]="busyCursor()"
+        [style.cursor]="busyCursor()"
+        (pointerdown)="pointerDown($event)"
+        (pointermove)="pointerMove($event)"
+        (pointerup)="pointerUp($event)"
+        (pointercancel)="pointerCancel()"
+        (keydown)="stageKey($event)"
+        (focusin)="focused($event)"
+        (dragover)="dragOver($event)"
+        (dragleave)="dropping.set(false)"
+        (drop)="drop($event)"
+      >
+        <app-album-page
+          mode="edit"
+          [page]="store.page()!"
+          [items]="store.items()"
+          [selectedId]="store.selectedId()"
+          (stale)="refresh()"
+        />
+        @if (store.page()!.elements.length === 0) {
+          <p class="hint">
+            <span>Drag photos, videos and stickers here, or click them to add them.</span>
+          </p>
+        }
+        @if (previewed(); as index) {
+          <app-album-book
+            class="preview"
+            [pages]="store.pages()"
+            [index]="index - 1"
+            [items]="store.items()"
+          />
+        } @else if (store.selected(); as e) {
+          <div class="selection" data-handle="move" [style]="placement(e)">
+            @for (h of handles; track h.name) {
+              <span
+                class="handle"
+                [class.side]="!h.sy"
+                [class.level]="!h.sx"
+                [attr.data-handle]="h.name"
+                [style.left.%]="h.sx ? 50 + h.sx * 50 : 0"
+                [style.top.%]="h.sy ? 50 + h.sy * 50 : 0"
+                [style.cursor]="cursor(h, e.rotation)"
+              ></span>
+            }
+            <span class="handle turn" data-handle="rotate"
+              ><i class="bi bi-arrow-repeat" aria-hidden="true"></i
+            ></span>
+          </div>
+        }
+      </div>
+      <p class="small text-body-secondary mt-2 mb-3 d-none d-lg-block">
+        Drag to move, corners to size, edges to crop, the round handle to turn. Keyboard: Tab
+        selects, arrows move, + and − size, comma and full stop turn, Delete removes.
+      </p>
+
+      <div class="strip mt-3" role="group" aria-label="Pages">
+        @for (page of store.pages(); track page.id; let i = $index) {
+          <button
+            type="button"
+            class="mini"
+            [attr.aria-label]="'Page ' + (i + 1)"
+            [attr.aria-current]="i === store.pageIndex() ? 'page' : null"
+            (click)="store.showPage(i)"
+          >
+            <app-album-page mode="thumb" [page]="page" [items]="store.items()" />
+            <span class="small">{{ i + 1 }}</span>
+          </button>
+        }
+        <button type="button" class="mini add" (click)="store.addPage()">
+          <span class="plus"><i class="bi bi-plus-lg" aria-hidden="true"></i></span>
+          <span class="small">Add page</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      @if (store.selected()) {
+        <app-album-inspector class="card card-body mb-3" />
+      }
+      <div class="card">
+        <div class="card-header px-2" role="tablist" aria-label="Album tools">
+          <div class="nav nav-pills nav-fill flex-nowrap small">
+            @for (t of tabs; track t.id) {
+              <button
+                type="button"
+                role="tab"
+                class="nav-link px-1 py-1"
+                [id]="'tab-' + t.id"
+                [class.active]="tab() === t.id"
+                [attr.aria-selected]="tab() === t.id"
+                aria-controls="albumTools"
+                (click)="tab.set(t.id)"
+              >
+                <i class="bi d-block" [class]="t.icon" aria-hidden="true"></i>{{ t.label }}
+              </button>
+            }
+          </div>
+        </div>
+        <div
+          class="card-body panel"
+          id="albumTools"
+          role="tabpanel"
+          [attr.aria-labelledby]="'tab-' + tab()"
+        >
+          <app-album-media-picker [hidden]="tab() !== 'photos'" />
+          @switch (tab()) {
+            @case ('stickers') {
+              <app-album-stickers />
+            }
+            @case ('page') {
+              <app-album-page-panel />
+            }
+            @case ('music') {
+              <app-album-music-panel />
+            }
+            @case ('share') {
+              <app-album-sharing (deleted)="deleted()" />
+            }
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+} @else if (error()) {
+  <div class="alert alert-danger" role="alert">{{ error() }}</div>
+  <a class="btn btn-outline-secondary btn-sm" routerLink="/albums">Back to the albums</a>
+} @else {
+  <div class="text-center my-4">
+    <div class="spinner-border text-secondary" role="status">
+      <span class="visually-hidden">Loading…</span>
+    </div>
+  </div>
+}

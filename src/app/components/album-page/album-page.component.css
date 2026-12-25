@@ -1,0 +1,227 @@
+/* --u is one page unit: pages are 1200 units wide, whatever their size on the screen. The page's own colours are the
+   album maker's choice, so they don't follow the app's theme. */
+:host {
+  display: block;
+  aspect-ratio: 4 / 3;
+  container-type: inline-size;
+}
+
+.sheet {
+  --u: calc(100cqw / 1200);
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-size: calc(var(--u) * 200);
+}
+
+.element {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sticker {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.text {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  line-height: 1.15;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: var(--frame-width);
+  background-color: var(--frame-color, transparent);
+}
+
+.framed {
+  box-shadow: 0 calc(var(--u) * 4) calc(var(--u) * 14) rgba(0, 0, 0, 0.35);
+}
+
+.picture {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #d9d5d0;
+}
+
+.picture img,
+.picture video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.frame-rounded {
+  border-radius: calc(var(--u) * 40);
+}
+
+.frame-rounded .picture {
+  border-radius: calc(var(--u) * 40 - var(--frame-width) / 2);
+}
+
+.frame-polaroid {
+  padding-bottom: calc(var(--frame-width) * 3.6);
+}
+
+.frame-double {
+  padding: 0;
+  border: var(--frame-width) double var(--frame-color);
+  background: none;
+}
+
+.frame-candy {
+  background-image: repeating-linear-gradient(
+    45deg,
+    #fff 0 calc(var(--u) * 14),
+    transparent 0 calc(var(--u) * 28)
+  );
+}
+
+.frame-gold {
+  background-image: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.65),
+    transparent 25% 45%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 58% 75%,
+    rgba(0, 0, 0, 0.25)
+  );
+}
+
+/* One light, leaf or flake per frame width. */
+.frame-lights,
+.frame-holly,
+.frame-snow {
+  background-size: calc(var(--frame-width) * 3);
+  background-repeat: round;
+}
+
+.frame-lights {
+  background-image: url('/album/frames/lights.svg');
+}
+
+.frame-holly {
+  background-image: url('/album/frames/holly.svg');
+}
+
+.frame-snow {
+  background-image: url('/album/frames/snow.svg');
+}
+
+.caption {
+  position: absolute;
+  right: var(--frame-width);
+  bottom: var(--frame-width);
+  left: var(--frame-width);
+  padding: calc(var(--u) * 6) calc(var(--u) * 12);
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: calc(var(--u) * 24);
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Written on the wide lower edge, which can be any colour: black or white, whichever is readable on it. */
+.frame-polaroid .caption {
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--frame-width) * 3.6);
+  padding: 0;
+  background: none;
+  color: oklch(from var(--frame-color, #fff) clamp(0, (0.65 - l) * 1000, 1) 0 0);
+  font-family: 'Dancing Script', cursive;
+  font-size: calc(var(--frame-width) * 1.7);
+  line-height: 1;
+}
+
+.badge-video {
+  position: absolute;
+  top: calc(var(--u) * 10);
+  right: calc(var(--u) * 10);
+  padding: 0 0.4em;
+  border-radius: 1em;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font-size: max(10px, calc(var(--u) * 18));
+}
+
+.note {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #4a4542;
+  font-size: calc(var(--u) * 56);
+}
+
+.why {
+  font-size: max(9px, calc(var(--u) * 18));
+}
+
+.editing .element {
+  cursor: move;
+}
+
+/* The photo under the pointer (or with the focus) lifts and lights up, the rest of the page steps back. */
+.viewing .element {
+  transition:
+    scale 0.2s ease,
+    filter 0.2s ease;
+}
+
+.viewing .media:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px #000;
+}
+
+@media (hover: hover) {
+  .viewing:has(.media:hover) .element:not(:hover) {
+    filter: brightness(0.6) saturate(0.75);
+  }
+
+  .viewing .media:hover {
+    z-index: 1;
+    scale: 1.05;
+    filter: drop-shadow(0 0 calc(var(--u) * 16) rgba(255, 236, 170, 0.95));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viewing .element {
+    transition: none;
+  }
+
+  .viewing .media:hover {
+    scale: none;
+  }
+}

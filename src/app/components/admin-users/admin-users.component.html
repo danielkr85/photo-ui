@@ -56,10 +56,23 @@
           </div>
           <div class="col-md-6">
             <label for="role" class="form-label">Role</label>
-            <select id="role" class="form-select" formControlName="role">
-              <option value="USER">User</option>
-              <option value="ADMIN">Admin</option>
+            <select
+              id="role"
+              class="form-select"
+              formControlName="role"
+              aria-describedby="roleHint"
+            >
+              @for (role of roles; track role.value) {
+                <option [value]="role.value">{{ role.label }}</option>
+              }
             </select>
+            <div class="form-text" id="roleHint">
+              @for (role of roles; track role.value) {
+                @if (role.value === form.controls.role.value) {
+                  {{ role.hint }}
+                }
+              }
+            </div>
           </div>
           <div class="col-md-6">
             <label for="password" class="form-label">
@@ -148,7 +161,7 @@
               </div>
               <div class="small text-muted">{{ user.email }}</div>
             </td>
-            <td>{{ user.role === 'ADMIN' ? 'Admin' : 'User' }}</td>
+            <td>{{ roleLabel(user.role) }}</td>
             <td class="small">
               @if (user.passwordLogin) {
                 <span class="badge bg-body-tertiary text-body border me-1">Password</span>

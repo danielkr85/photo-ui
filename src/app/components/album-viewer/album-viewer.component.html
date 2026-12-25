@@ -1,0 +1,203 @@
+@if (album(); as a) {
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+    <div class="me-auto">
+      <a class="small text-decoration-none" routerLink="/albums"
+        ><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Albums</a
+      >
+      <div class="d-flex align-items-center gap-3">
+        <h2 class="h3 mb-0 text-break">{{ a.title }}</h2>
+        @if (hasMusic() && !music.error()) {
+          <button
+            type="button"
+            class="btn btn-primary sound flex-shrink-0"
+            data-sound
+            [attr.aria-label]="soundLabel()"
+            [title]="soundLabel()"
+            (click)="music.toggleMute()"
+          >
+            <i class="bi" [class]="soundIcon()" aria-hidden="true"></i>
+            @if (music.waiting()) {
+              <span class="ms-1">Tap for sound</span>
+            }
+          </button>
+        }
+      </div>
+    </div>
+    @if (hasLocked()) {
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="unlock()">
+        <i class="bi bi-lock me-1" aria-hidden="true"></i>Unlock sensitive
+      </button>
+    }
+    <button
+      type="button"
+      class="btn btn-outline-secondary btn-sm"
+      title="Full screen (F)"
+      (click)="toggleFull()"
+    >
+      <i class="bi bi-arrows-fullscreen me-1" aria-hidden="true"></i>Full screen
+    </button>
+    @if (a.canEdit) {
+      <a class="btn btn-outline-secondary btn-sm" [routerLink]="['/albums', a.id, 'edit']"
+        ><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</a
+      >
+    }
+  </div>
+  <p class="text-body-secondary small mb-3 text-break description">
+    @if (!a.mine) {
+      By {{ a.ownerName }}.
+    }
+    {{ a.description }}
+  </p>
+  @if (music.error()) {
+    <div class="alert alert-warning py-2" role="alert">{{ music.error() }}</div>
+  }
+
+  <div
+    #show
+    class="show"
+    [class.full]="full()"
+    (touchstart)="touchStart($event)"
+    (touchend)="touchEnd($event)"
+  >
+    <app-album-book
+      [pages]="a.pages"
+      [index]="pageIndex()"
+      [items]="items()"
+      (openElement)="open($event)"
+      (stale)="refresh()"
+    />
+    @if (full()) {
+      @if (pageCount() > 1) {
+        <button
+          type="button"
+          class="control before"
+          aria-label="Previous page"
+          [disabled]="pageIndex() === 0"
+          (click)="turn(-1)"
+        >
+          <i class="bi bi-chevron-left" aria-hidden="true"></i>
+        </button>
+        <button
+          type="button"
+          class="control after"
+          aria-label="Next page"
+          [disabled]="pageIndex() === pageCount() - 1"
+          (click)="turn(1)"
+        >
+          <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </button>
+        <span class="pages small">{{ pageIndex() + 1 }} / {{ pageCount() }}</span>
+      }
+      @if (hasMusic() && !music.error()) {
+        <button
+          type="button"
+          class="control speaker"
+          data-sound
+          [attr.aria-label]="soundLabel()"
+          [title]="soundLabel()"
+          (click)="music.toggleMute()"
+        >
+          <i class="bi" [class]="soundIcon()" aria-hidden="true"></i>
+        </button>
+      }
+      <button
+        type="button"
+        class="control closer"
+        aria-label="Leave full screen"
+        title="Leave full screen (F)"
+        (click)="toggleFull()"
+      >
+        <i class="bi bi-fullscreen-exit" aria-hidden="true"></i>
+      </button>
+    }
+  </div>
+  @if (!full()) {
+    @if (pageCount() > 1) {
+      <nav class="d-flex justify-content-center align-items-center gap-3 mt-3" aria-label="Pages">
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          aria-label="Previous page"
+          [disabled]="pageIndex() === 0"
+          (click)="turn(-1)"
+        >
+          <i class="bi bi-chevron-left" aria-hidden="true"></i>
+        </button>
+        <span aria-live="polite">Page {{ pageIndex() + 1 }} of {{ pageCount() }}</span>
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          aria-label="Next page"
+          [disabled]="pageIndex() === pageCount() - 1"
+          (click)="turn(1)"
+        >
+          <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </button>
+      </nav>
+    }
+  }
+
+  @if (opened(); as o) {
+    <dialog
+      #dialog
+      class="lightbox"
+      aria-label="Photo or video"
+      (cancel)="$event.preventDefault(); close()"
+      (touchstart)="touchStart($event)"
+      (touchend)="touchEnd($event)"
+    >
+      @for (media of [o]; track media.element.id) {
+        @if (media.item.locked) {
+          <p class="m-0"><i class="bi bi-lock-fill me-2" aria-hidden="true"></i>Locked again</p>
+        } @else if (media.item.type === 'VIDEO' && media.item.playbackUrl) {
+          <video
+            [src]="media.item.playbackUrl"
+            [poster]="media.item.previewUrl ?? ''"
+            controls
+            autoplay
+            playsinline
+          ></video>
+        } @else {
+          @if (media.item.clipUrl) {
+            <video [src]="media.item.clipUrl" [muted]="true" autoplay loop playsinline></video>
+          } @else {
+            <img
+              [src]="media.item.previewUrl ?? media.item.thumbUrl"
+              [alt]="media.element.caption ?? 'Photo'"
+            />
+          }
+          @if (media.item.type === 'VIDEO') {
+            <p class="info" role="status">
+              This video is still being prepared. Try again in a few minutes.
+            </p>
+          }
+        }
+        @if (media.element.caption && media.item.type !== 'VIDEO') {
+          <p class="info">{{ media.element.caption }}</p>
+        }
+      }
+      <button type="button" class="control closer" aria-label="Close" (click)="close()">
+        <i class="bi bi-x-lg" aria-hidden="true"></i>
+      </button>
+      @if (hasPrevious()) {
+        <button type="button" class="control before" aria-label="Previous" (click)="step(-1)">
+          <i class="bi bi-chevron-left" aria-hidden="true"></i>
+        </button>
+      }
+      @if (hasNext()) {
+        <button type="button" class="control after" aria-label="Next" (click)="step(1)">
+          <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </button>
+      }
+    </dialog>
+  }
+} @else if (error()) {
+  <div class="alert alert-danger" role="alert">{{ error() }}</div>
+  <a class="btn btn-outline-secondary btn-sm" routerLink="/albums">Back to the albums</a>
+} @else {
+  <div class="text-center my-4">
+    <div class="spinner-border text-secondary" role="status">
+      <span class="visually-hidden">Loading…</span>
+    </div>
+  </div>
+}

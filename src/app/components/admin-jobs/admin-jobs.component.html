@@ -140,7 +140,9 @@
                     ? 'Import'
                     : job.kind === 'CLIP'
                       ? 'Hover preview'
-                      : 'Processing'
+                      : job.kind === 'PLAYBACK'
+                        ? 'Album video'
+                        : 'Processing'
                 }}
                 · {{ job.attempts }} {{ job.attempts === 1 ? 'attempt' : 'attempts' }} ·
                 {{ formatDateTime(job.updatedAt) }}

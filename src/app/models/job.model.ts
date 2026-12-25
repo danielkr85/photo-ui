@@ -4,7 +4,7 @@ export type JobStatus = 'PENDING' | 'RUNNING' | 'DONE' | 'FAILED';
 export interface Job {
   id: number;
   mediaId: string;
-  kind: 'PROCESS' | 'IMPORT' | 'CLIP';
+  kind: 'PROCESS' | 'IMPORT' | 'CLIP' | 'PLAYBACK';
   status: JobStatus;
   attempts: number;
   error: string | null;
@@ -47,7 +47,7 @@ export interface JobAttempt {
 /** Everything about one job (photo-service JobDetailDto). */
 export interface JobDetail {
   id: number;
-  kind: 'PROCESS' | 'IMPORT' | 'CLIP';
+  kind: 'PROCESS' | 'IMPORT' | 'CLIP' | 'PLAYBACK';
   status: JobStatus;
   attempts: number;
   error: string | null;

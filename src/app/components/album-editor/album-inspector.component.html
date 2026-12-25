@@ -1,0 +1,175 @@
+@if (store.selected(); as e) {
+  <div class="d-flex align-items-center gap-1 mb-3">
+    <h3 class="h6 mb-0 me-auto">{{ name() }}</h3>
+    <button
+      type="button"
+      class="btn btn-sm btn-outline-secondary"
+      aria-label="One layer up"
+      title="One layer up"
+      (click)="store.restackSelected('up')"
+    >
+      <i class="bi bi-layer-forward" aria-hidden="true"></i>
+    </button>
+    <button
+      type="button"
+      class="btn btn-sm btn-outline-secondary"
+      aria-label="One layer down"
+      title="One layer down"
+      (click)="store.restackSelected('down')"
+    >
+      <i class="bi bi-layer-backward" aria-hidden="true"></i>
+    </button>
+    <button
+      type="button"
+      class="btn btn-sm btn-outline-secondary"
+      aria-label="To the front"
+      title="To the front"
+      (click)="store.restackSelected('front')"
+    >
+      <i class="bi bi-front" aria-hidden="true"></i>
+    </button>
+    <button
+      type="button"
+      class="btn btn-sm btn-outline-secondary"
+      aria-label="To the back"
+      title="To the back"
+      (click)="store.restackSelected('back')"
+    >
+      <i class="bi bi-back" aria-hidden="true"></i>
+    </button>
+    <button
+      type="button"
+      class="btn btn-sm btn-outline-secondary"
+      aria-label="Duplicate"
+      title="Duplicate"
+      (click)="store.duplicateSelected()"
+    >
+      <i class="bi bi-copy" aria-hidden="true"></i>
+    </button>
+    <button
+      type="button"
+      class="btn btn-sm btn-outline-danger"
+      aria-label="Remove from the page"
+      title="Remove from the page"
+      (click)="store.removeSelected()"
+    >
+      <i class="bi bi-trash" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  @if (e.kind === 'MEDIA') {
+    <div class="row g-2 mb-2">
+      <div class="col-7">
+        <label class="form-label small mb-1" for="frameStyle">Frame</label>
+        <select
+          id="frameStyle"
+          class="form-select form-select-sm"
+          [value]="e.frame?.style ?? ''"
+          (change)="setStyle($any($event.target).value)"
+        >
+          <option value="" [selected]="!e.frame">No frame</option>
+          @for (frame of frames(); track frame.id) {
+            <option [value]="frame.id" [selected]="e.frame?.style === frame.id">
+              {{ frame.label }}
+            </option>
+          }
+        </select>
+      </div>
+      @if (e.frame; as frame) {
+        <div class="col-5">
+          <label class="form-label small mb-1" for="frameWidth">Width</label>
+          <input
+            type="range"
+            id="frameWidth"
+            class="form-range"
+            min="2"
+            max="80"
+            [value]="frame.width"
+            (input)="store.setFrame({ width: +$any($event.target).value })"
+          />
+        </div>
+      }
+    </div>
+    @if (e.frame; as frame) {
+      <app-color-picker
+        class="d-block mb-2"
+        label="Frame colour"
+        [color]="frame.color"
+        [colors]="store.theme().colors"
+        (picked)="store.setFrame({ color: $event })"
+      />
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-secondary mb-2 align-self-start"
+        (click)="store.frameEverywhere()"
+      >
+        Use this frame on all photos
+      </button>
+    }
+    <label class="form-label small mb-1" for="caption">Caption</label>
+    <input
+      type="text"
+      id="caption"
+      class="form-control form-control-sm mb-2"
+      maxlength="200"
+      [value]="e.caption ?? ''"
+      (input)="setCaption($any($event.target).value)"
+    />
+  }
+
+  @if (e.kind === 'TEXT') {
+    <label class="form-label small mb-1" for="elementText">Text</label>
+    <textarea
+      id="elementText"
+      class="form-control form-control-sm mb-2"
+      rows="2"
+      maxlength="500"
+      [value]="e.text"
+      (input)="setText({ text: $any($event.target).value })"
+    ></textarea>
+    <div class="row g-2 mb-2">
+      <div class="col-7">
+        <label class="form-label small mb-1" for="textFont">Font</label>
+        <select
+          id="textFont"
+          class="form-select form-select-sm"
+          (change)="setText({ font: $any($event.target).value })"
+        >
+          @for (font of fonts; track font.id) {
+            <option [value]="font.id" [selected]="e.font === font.id">{{ font.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="col-5">
+        <label class="form-label small mb-1" for="textSize">Size</label>
+        <input
+          type="range"
+          id="textSize"
+          class="form-range"
+          min="16"
+          max="300"
+          [value]="e.fontSize"
+          (input)="setText({ fontSize: +$any($event.target).value })"
+        />
+      </div>
+    </div>
+    <app-color-picker
+      class="d-block mb-2"
+      label="Text colour"
+      [color]="e.color"
+      [colors]="store.theme().colors"
+      (picked)="setText({ color: $event })"
+    />
+  }
+
+  <label class="form-label small mb-1" for="rotation">Turned by {{ e.rotation }}°</label>
+  <input
+    type="range"
+    id="rotation"
+    class="form-range"
+    min="-180"
+    max="180"
+    [value]="e.rotation"
+    (input)="setRotation(+$any($event.target).value)"
+  />
+}

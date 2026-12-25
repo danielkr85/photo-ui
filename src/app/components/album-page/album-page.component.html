@@ -1,0 +1,90 @@
+<div
+  class="sheet"
+  [class.viewing]="mode() === 'view'"
+  [class.editing]="mode() === 'edit'"
+  [style.background-color]="page().background.color"
+  [style.background-image]="pattern()"
+>
+  @for (e of page().elements; track e.id) {
+    @if (isButton(e)) {
+      <button
+        type="button"
+        class="element"
+        [class.media]="e.kind === 'MEDIA'"
+        [style]="placement(e)"
+        [attr.data-element]="e.id"
+        [attr.aria-label]="label(e)"
+        [attr.aria-pressed]="mode() === 'edit' ? selectedId() === e.id : null"
+        (click)="choose(e)"
+        (pointerenter)="hovered.set(e.id)"
+        (pointerleave)="hovered.set(null)"
+        (focus)="hovered.set(e.id)"
+        (blur)="hovered.set(null)"
+      >
+        <ng-container [ngTemplateOutlet]="inside" [ngTemplateOutletContext]="{ $implicit: e }" />
+      </button>
+    } @else {
+      <div class="element" [style]="placement(e)">
+        <ng-container [ngTemplateOutlet]="inside" [ngTemplateOutletContext]="{ $implicit: e }" />
+      </div>
+    }
+  }
+</div>
+
+<ng-template #inside let-e>
+  @switch (e.kind) {
+    @case ('STICKER') {
+      <img class="sticker" [src]="stickerUrl(e.sticker)" alt="" draggable="false" />
+    }
+    @case ('TEXT') {
+      <span
+        class="text"
+        [style.font-family]="fontFamily(e.font)"
+        [style.font-size]="'calc(var(--u) * ' + e.fontSize + ')'"
+        [style.color]="e.color"
+        >{{ e.text }}</span
+      >
+    }
+    @case ('MEDIA') {
+      <span
+        class="frame"
+        [class]="e.frame ? 'framed frame-' + e.frame.style : ''"
+        [style.--frame-color]="e.frame?.color"
+        [style.--frame-width]="'calc(var(--u) * ' + (e.frame?.width ?? 0) + ')'"
+      >
+        <span class="picture">
+          @if (item(e); as media) {
+            @if (media.locked) {
+              <span class="note"><i class="bi bi-lock-fill" aria-hidden="true"></i></span>
+            } @else {
+              @if (source(media); as url) {
+                <img [src]="url" alt="" draggable="false" (error)="stale.emit()" />
+              }
+              @if (mode() === 'view' && hovered() === e.id && media.clipUrl; as clip) {
+                <video [src]="clip" [muted]="true" autoplay loop playsinline></video>
+              }
+              @if (media.type === 'VIDEO' && mode() !== 'thumb') {
+                <span class="badge-video"
+                  ><i class="bi bi-play-fill" aria-hidden="true"></i>
+                  @if (media.durationMs) {
+                    {{ formatDuration(media.durationMs) }}
+                  }
+                </span>
+              }
+            }
+          } @else {
+            <span class="note">
+              <i class="bi bi-eye-slash" aria-hidden="true"></i>
+              @if (mode() === 'edit') {
+                <span class="why">Deleted, or not visible to you</span>
+              }
+            </span>
+          }
+        </span>
+        @if (e.caption) {
+          <span class="caption">{{ e.caption }}</span>
+        }
+      </span>
+    }
+  }
+</ng-template>

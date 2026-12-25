@@ -1,4 +1,8 @@
-export type UserRole = 'USER' | 'ADMIN';
+/**
+ * ALBUM_VIEWER: only albums shared with them, and no PIN; USER: the library, and makes and shares albums; ADMIN:
+ * everything.
+ */
+export type UserRole = 'ALBUM_VIEWER' | 'USER' | 'ADMIN';
 
 export interface User {
   id: number;

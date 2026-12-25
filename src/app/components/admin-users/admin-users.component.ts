@@ -15,6 +15,17 @@ import { AuthService } from '../../services/auth.service';
 import { AdminUserService } from '../../services/user.service';
 import { applyServerErrors, serverError } from '../../shared/form-errors';
 
+/** What each role may do, from least to most. */
+const ROLES: { value: UserRole; label: string; hint: string }[] = [
+  {
+    value: 'ALBUM_VIEWER',
+    label: 'Albums only',
+    hint: 'Sees nothing but the albums shared with them: no library, uploads, trash or sensitive items.',
+  },
+  { value: 'USER', label: 'User', hint: 'Uses the library, and makes albums and shares them.' },
+  { value: 'ADMIN', label: 'Admin', hint: "Manages everything and sees everyone's items." },
+];
+
 type Mode = { kind: 'closed' } | { kind: 'create' } | { kind: 'edit'; user: User };
 
 /** Admin-only user management. There's no public sign-up: this is how people get access. */
@@ -28,6 +39,7 @@ export class AdminUsersComponent implements OnInit {
   private readonly auth = inject(AuthService);
 
   readonly serverError = serverError;
+  readonly roles = ROLES;
   readonly users = signal<User[]>([]);
   readonly loading = signal(true);
   readonly saving = signal(false);
@@ -135,6 +147,10 @@ export class AdminUsersComponent implements OnInit {
     });
   }
 
+  roleLabel(role: UserRole): string {
+    return ROLES.find((r) => r.value === role)?.label ?? role;
+  }
+
   remove(user: User): void {
     if (
       !confirm(
@@ -155,7 +171,7 @@ export class AdminUsersComponent implements OnInit {
       error: (err) =>
         this.error.set(
           err instanceof HttpErrorResponse && err.status === 409
-            ? `${user.displayName} still owns photos or videos, so they can't be deleted. Disable them instead.`
+            ? `${user.displayName} still owns photos, videos or albums, so they can't be deleted. Disable them instead.`
             : apiErrorMessage(err, 'Failed to delete the user.'),
         ),
     });

@@ -1,0 +1,79 @@
+<div class="row g-2 mb-2">
+  <div class="col-12">
+    <input
+      type="search"
+      class="form-control form-control-sm"
+      aria-label="Search the library"
+      placeholder="Search"
+      (change)="setFilter({ q: $any($event.target).value })"
+    />
+  </div>
+  <div class="col-6">
+    <select
+      class="form-select form-select-sm"
+      aria-label="Whose"
+      (change)="setFilter({ owner: $any($event.target).value || undefined })"
+    >
+      <option value="me">Mine</option>
+      <option value="">Everyone's</option>
+    </select>
+  </div>
+  <div class="col-6">
+    <select
+      class="form-select form-select-sm"
+      aria-label="Photos or videos"
+      (change)="setType($any($event.target).value)"
+    >
+      <option value="">Photos and videos</option>
+      <option value="PHOTO">Photos</option>
+      <option value="VIDEO">Videos</option>
+    </select>
+  </div>
+</div>
+
+@if (error()) {
+  <div class="alert alert-danger py-2" role="alert">{{ error() }}</div>
+}
+<div class="photos">
+  @for (item of items(); track item.id) {
+    <button
+      type="button"
+      [attr.aria-label]="label(item)"
+      [attr.draggable]="!item.locked"
+      (dragstart)="drag($event, item)"
+      (dragend)="store.dragged = null"
+      (click)="choose(item)"
+    >
+      @if (item.thumbUrl) {
+        <img [src]="item.thumbUrl" alt="" loading="lazy" decoding="async" draggable="false" />
+      } @else {
+        <i
+          class="bi fs-4"
+          [class]="item.locked ? 'bi-lock-fill' : 'bi-image'"
+          aria-hidden="true"
+        ></i>
+      }
+      @if (item.type === 'VIDEO') {
+        <i class="bi bi-play-circle-fill badge-mark video" aria-hidden="true"></i>
+      }
+      @if (store.placed().has(item.id)) {
+        <i class="bi bi-check-circle-fill badge-mark" aria-hidden="true"></i>
+      }
+    </button>
+  }
+</div>
+@if (loading()) {
+  <div class="text-center my-3">
+    <div class="spinner-border spinner-border-sm text-secondary" role="status">
+      <span class="visually-hidden">Loading…</span>
+    </div>
+  </div>
+} @else if (nextCursor(); as cursor) {
+  <div class="text-center mt-3">
+    <button type="button" class="btn btn-outline-secondary btn-sm" (click)="load(cursor)">
+      Load more
+    </button>
+  </div>
+} @else if (!items().length && !error()) {
+  <p class="text-body-secondary small mb-0">Nothing found.</p>
+}

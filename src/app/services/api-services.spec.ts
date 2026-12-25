@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { firstValueFrom, Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { AlbumService } from './album.service';
 import { AdminGroupService } from './group.service';
 import { MediaService } from './media.service';
 import { AdminTagService, TagService } from './tag.service';
@@ -183,5 +184,48 @@ describe('API services', () => {
     const result = firstValueFrom(uploads.putPart('https://bucket.example/p', new Blob(['x'])));
     http.expectOne('https://bucket.example/p').flush('');
     await expect(result).rejects.toThrow('ETag');
+  });
+
+  it('albums', async () => {
+    const albums = TestBed.inject(AlbumService);
+    await expectCall(albums.getAlbums(), 'GET', `${API}/albums`);
+    await expectCall(albums.getAlbum('a'), 'GET', `${API}/albums/a`);
+    await expectCall(albums.getSharingOptions(), 'GET', `${API}/albums/sharing-options`);
+    await expectCall(albums.deleteAlbum('a'), 'DELETE', `${API}/albums/a`);
+    await expectCall(albums.deleteSong('a', 's'), 'DELETE', `${API}/albums/a/songs/s`);
+    const sharing = { groupIds: [1], userIds: [] };
+    await expectCall(albums.setSharing('a', sharing), 'PUT', `${API}/albums/a/sharing`, sharing);
+  });
+
+  it('sends songs to storage in parts', () => {
+    const events: unknown[] = [];
+    const file = new File(['0123456789'], 'Our song.mp3');
+    TestBed.inject(AlbumService)
+      .uploadSong('a', file)
+      .subscribe((e) => events.push(e));
+    const start = http.expectOne(`${API}/albums/a/songs`);
+    expect(start.request.body).toEqual({ filename: 'Our song.mp3', size: 10 });
+    const parts = [1, 2].map((partNumber) => ({
+      partNumber,
+      url: `https://s3.example/${partNumber}`,
+    }));
+    start.flush({ songId: 's', partSize: 6, parts, expiresAt: '' });
+    for (const [n, size] of [
+      [1, 6],
+      [2, 4],
+    ]) {
+      const put = http.expectOne(`https://s3.example/${n}`);
+      expect((put.request.body as Blob).size).toBe(size);
+      put.flush('', { headers: { ETag: `"e${n}"` } });
+    }
+    const complete = http.expectOne(`${API}/albums/a/songs/s/complete`);
+    expect(complete.request.body).toEqual({
+      parts: [
+        { partNumber: 1, etag: '"e1"' },
+        { partNumber: 2, etag: '"e2"' },
+      ],
+    });
+    complete.flush({ id: 'a' });
+    expect(events.at(-1)).toEqual({ kind: 'done', album: { id: 'a' } });
   });
 });

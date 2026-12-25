@@ -1,22 +1,46 @@
 import { Routes } from '@angular/router';
-import { adminGuard, authGuard, guestGuard } from './guards/auth.guards';
+import { adminGuard, authGuard, guestGuard, libraryGuard } from './guards/auth.guards';
 
 /** Everything behind sign-in. */
 const appRoutes: Routes = [
   {
     path: '',
     pathMatch: 'full',
+    canActivate: [libraryGuard],
     loadComponent: () =>
       import('./components/library/library.component').then((m) => m.LibraryComponent),
   },
   {
     path: 'upload',
+    canActivate: [libraryGuard],
     loadComponent: () =>
       import('./components/upload/upload.component').then((m) => m.UploadComponent),
   },
   {
     path: 'trash',
+    canActivate: [libraryGuard],
     loadComponent: () => import('./components/trash/trash.component').then((m) => m.TrashComponent),
+  },
+  {
+    path: 'albums',
+    loadComponent: () =>
+      import('./components/albums/albums.component').then((m) => m.AlbumsComponent),
+  },
+  {
+    path: 'albums/:id',
+    loadComponent: () =>
+      import('./components/album-viewer/album-viewer.component').then(
+        (m) => m.AlbumViewerComponent,
+      ),
+  },
+  {
+    path: 'albums/:id/edit',
+    canActivate: [libraryGuard],
+    canDeactivate: [(editor: { canLeave(): Promise<boolean> }) => editor.canLeave()],
+    loadComponent: () =>
+      import('./components/album-editor/album-editor.component').then(
+        (m) => m.AlbumEditorComponent,
+      ),
   },
   {
     path: 'profile',

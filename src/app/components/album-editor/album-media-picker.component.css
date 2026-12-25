@@ -1,0 +1,40 @@
+.photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 6px;
+}
+
+.photos button {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  border-radius: var(--bs-border-radius-sm);
+  background: var(--bs-secondary-bg);
+  color: var(--bs-secondary-color);
+}
+
+.photos button:hover,
+.photos button:focus-visible {
+  outline: 3px solid var(--bs-primary);
+}
+
+.photos img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.badge-mark {
+  position: absolute;
+  right: 5px;
+  bottom: 2px;
+  color: #fff;
+  filter: drop-shadow(0 0 2px #000);
+}
+
+.badge-mark.video {
+  right: auto;
+  left: 5px;
+}

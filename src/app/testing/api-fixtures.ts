@@ -1,3 +1,4 @@
+import { Album, AlbumElement, AlbumItem, MediaElement } from '../models/album.model';
 import { Scan, ScanItem } from '../models/scan.model';
 import { MediaDetail, MediaSummary } from '../models/media.model';
 import { Tag } from '../models/tag.model';
@@ -161,6 +162,75 @@ export function scanItem(id: number, path: string, overrides: Partial<ScanItem> 
     importStatus: 'NONE',
     importedMediaId: null,
     error: null,
+    ...overrides,
+  };
+}
+
+export function albumItem(id: string, overrides: Partial<AlbumItem> = {}): AlbumItem {
+  return {
+    id,
+    type: 'PHOTO',
+    width: 4000,
+    height: 3000,
+    durationMs: null,
+    opened: true,
+    sensitive: false,
+    locked: false,
+    thumbUrl: `https://bucket.example/derivatives/${id}/thumb.webp?sig=1`,
+    previewUrl: `https://bucket.example/derivatives/${id}/preview.webp?sig=1`,
+    clipUrl: null,
+    playbackUrl: null,
+    ...overrides,
+  };
+}
+
+export function mediaElement(
+  id: string,
+  mediaId: string,
+  overrides: Partial<MediaElement> = {},
+): MediaElement {
+  return {
+    id,
+    kind: 'MEDIA',
+    x: 100,
+    y: 100,
+    width: 400,
+    height: 300,
+    rotation: 0,
+    mediaId,
+    frame: { style: 'lights', color: '#7d0f1f', width: 24 },
+    caption: null,
+    ...overrides,
+  };
+}
+
+/** One page per list of elements. */
+export function album(
+  id: string,
+  pages: AlbumElement[][] = [[]],
+  overrides: Partial<Album> = {},
+): Album {
+  return {
+    id,
+    title: 'Christmas 2026',
+    description: null,
+    theme: 'christmas',
+    ownerName: 'Me',
+    mine: true,
+    canEdit: true,
+    version: 1,
+    pages: pages.map((elements, i) => ({
+      id: `p${i + 1}`,
+      background: { color: '#0b5d3b', pattern: 'snow' },
+      transition: null,
+      elements,
+    })),
+    items: [],
+    music: { kind: 'NONE', tune: null },
+    songs: [],
+    sharing: { groups: [], users: [] },
+    createdAt: '2026-12-24T12:00:00Z',
+    updatedAt: '2026-12-24T12:00:00Z',
     ...overrides,
   };
 }
