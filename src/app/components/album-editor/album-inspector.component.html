@@ -58,6 +58,18 @@
   </div>
 
   @if (e.kind === 'MEDIA') {
+    @if (store.croppable()) {
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-primary mb-2 align-self-start"
+        [attr.aria-pressed]="!!store.cropping()"
+        [class.active]="store.cropping()"
+        title="Or double-click it on the page"
+        (click)="store.setCropping(!store.cropping())"
+      >
+        <i class="bi bi-arrows-move me-1" aria-hidden="true"></i>Move and zoom in the frame
+      </button>
+    }
     <div class="row g-2 mb-2">
       <div class="col-7">
         <label class="form-label small mb-1" for="frameStyle">Frame</label>

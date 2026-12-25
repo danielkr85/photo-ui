@@ -55,6 +55,10 @@ describe('App', () => {
       .click();
 
     expect(document.documentElement.getAttribute('data-palette')).toBe('ocean');
+    const save = TestBed.inject(HttpTestingController).expectOne(
+      `${environment.apiUrl}/users/me/theme`,
+    );
+    expect(save.request.body).toEqual({ palette: 'ocean', brightness: 'auto' });
     localStorage.clear();
   });
 });

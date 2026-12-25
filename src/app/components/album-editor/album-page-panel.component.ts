@@ -7,6 +7,7 @@ import {
   THEMES,
   TRANSITIONS,
 } from '../../shared/album-themes';
+import { PALETTES } from '../../services/theme.service';
 import { ColorPickerComponent } from '../color-picker/color-picker.component';
 import { AlbumEditorStore } from './album-editor.store';
 
@@ -136,6 +137,46 @@ import { AlbumEditorStore } from './album-editor.store';
     <p class="form-text mt-1 mb-2" id="themeHint">
       Decides what is offered first and how new things look. What's on the pages stays as it is.
     </p>
+    <div class="row g-2">
+      <div class="col-6">
+        <label class="form-label small mb-1" for="sitePalette">Site colours</label>
+        <select
+          id="sitePalette"
+          class="form-select form-select-sm"
+          aria-describedby="siteThemeHint"
+          (change)="store.setSiteTheme({ palette: $any($event.target).value || null })"
+        >
+          <option value="" [selected]="!store.siteTheme()?.palette">Viewer's own</option>
+          @for (palette of palettes; track palette.value) {
+            <option
+              [value]="palette.value"
+              [selected]="palette.value === store.siteTheme()?.palette"
+            >
+              {{ palette.label }}
+            </option>
+          }
+        </select>
+      </div>
+      <div class="col-6">
+        <label class="form-label small mb-1" for="siteBrightness">Site brightness</label>
+        <select
+          id="siteBrightness"
+          class="form-select form-select-sm"
+          aria-describedby="siteThemeHint"
+          (change)="store.setSiteTheme({ brightness: $any($event.target).value || null })"
+        >
+          <option value="" [selected]="!store.siteTheme()?.brightness">Viewer's own</option>
+          <option value="light" [selected]="store.siteTheme()?.brightness === 'light'">
+            Light
+          </option>
+          <option value="dark" [selected]="store.siteTheme()?.brightness === 'dark'">Dark</option>
+        </select>
+      </div>
+    </div>
+    <p class="form-text mt-1 mb-2" id="siteThemeHint">
+      How the whole site looks to everyone while this album is open. They can still switch to their
+      own look.
+    </p>
     <label class="form-label small mb-1" for="description">Description</label>
     <textarea
       id="description"
@@ -150,6 +191,7 @@ import { AlbumEditorStore } from './album-editor.store';
 export class AlbumPagePanelComponent {
   readonly store = inject(AlbumEditorStore);
   readonly themes = THEMES;
+  readonly palettes = PALETTES;
   readonly transitions = TRANSITIONS;
   readonly defaultTransition = DEFAULT_TRANSITION;
   readonly descriptionMax = ALBUM_DESCRIPTION_MAX_LENGTH;

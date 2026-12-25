@@ -24,6 +24,18 @@ export interface AlbumFrame {
   width: number;
 }
 
+/**
+ * The part of a picture that shows in its frame. The picture always fills the frame; `zoom` (1 to MAX_CROP_ZOOM)
+ * enlarges it from there, and `x`/`y` (0 to 1) say how far across what sticks out the frame lies: 0 shows the
+ * left/upper edge, 1 the right/lower one.
+ */
+export interface AlbumCrop {
+  x: number;
+  y: number;
+  zoom: number;
+}
+export const MAX_CROP_ZOOM = 5;
+
 interface PlacedElement {
   id: string;
   /** Upper left corner before turning by `rotation` degrees around the centre. */
@@ -38,6 +50,8 @@ export interface MediaElement extends PlacedElement {
   kind: 'MEDIA';
   mediaId: string;
   frame: AlbumFrame | null;
+  /** Null: the middle, as large as it takes to fill the frame. */
+  crop: AlbumCrop | null;
   caption: string | null;
 }
 
@@ -65,6 +79,12 @@ export interface AlbumPage {
   /** How it appears when turned to: see TRANSITIONS in shared/album-themes.ts. Null: the default. */
   transition: string | null;
   elements: AlbumElement[];
+}
+
+/** The look the site takes on while the album is open; null keeps the viewer's own. See ThemeService. */
+export interface AlbumSiteTheme {
+  palette: string | null;
+  brightness: 'light' | 'dark' | null;
 }
 
 /** TUNE: a built-in one (shared/album-tunes.ts); SONGS: the uploaded files, in order. */
@@ -132,6 +152,7 @@ export interface Album {
   title: string;
   description: string | null;
   theme: string;
+  siteTheme: AlbumSiteTheme;
   ownerName: string;
   mine: boolean;
   canEdit: boolean;
@@ -157,6 +178,7 @@ export interface AlbumContent {
   title: string;
   description: string | null;
   theme: string;
+  siteTheme: AlbumSiteTheme;
   pages: AlbumPage[];
   music: AlbumMusic;
 }

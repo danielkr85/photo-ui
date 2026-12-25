@@ -66,7 +66,8 @@ src/app/
 │                        out of the page into a viewer and back),
 │                        batches.ts (bulk calls 500 ids at a time), hash.ts (chunked SHA-256 with hash-wasm),
 │                        album-themes.ts (themes, frames, patterns, fonts), album-tunes.ts (carols as notes),
-│                        album-geometry.ts (move, size, turn, restack)
+│                        album-geometry.ts (move, size, turn, restack, crop), pointers.ts (drag, pinch, wheel),
+│                        zoom-pan.directive.ts (zooming into a photo or page)
 └── testing/             fixtures for specs (auth-fixtures.ts, api-fixtures.ts)
 ```
 Routes (`app.routes.ts`) are lazy `loadComponent`s. Everything except `/login` sits under the `authGuard` parent;
@@ -110,6 +111,12 @@ album is shared with get 404 from `/media/{id}`. In the editor every change goes
 (only when pointed at with reduced motion). Page transitions are CSS in `album-book.component.css` (an out and an in half each; back plays
 them reversed). Built-in tunes are notes played with Web Audio (`AlbumMusicService`). Music starts when an album opens; where
 the browser holds it back (`waiting`), with the first click or key. Page colours are the album maker's, so they don't follow the palette.
+A photo's `crop` (`{ x, y, zoom }`, null: centred) is drawn with percentages only (`cropStyle`), so it holds for any frame
+size; `recrop` in `album-geometry.ts` does the moving. A double click, Enter or the inspector's button goes inside the
+frame (`store.cropping`). The photo picker has the library's `timeline-scrubber` (class `inline`); a click there lists from
+that month back by setting `to`, because `/media` and `/media/timeline` cursors differ.
+`appZoomPan` zooms the page in full screen and every opened photo (wheel, pinch, double tap, Z, + and −). It writes the
+transform itself, without change detection. Viewers get no originals, so photos are enlarged from the preview.
 
 ## Core Non-Negotiables
 
@@ -173,11 +180,15 @@ the browser holds it back (`waiting`), with the first click or key. Page colours
 - **Motion and controls feel the same everywhere**: use `--app-ease` (hover, appearing), `--app-ease-in-out` (whole pages) and
   `heroTransition` for photos that open; always honour `prefers-reduced-motion`. Controls and notes on top of photos are
   `glass` / `glass-button` (`src/styles.css`), never Bootstrap buttons.
+- **Whose look**: `ThemeService` saves palette and brightness with the account (`PUT /users/me/theme`); localStorage only
+  bridges the time before sign-in, with the user id beside it so the next person doesn't inherit it. An album's `siteTheme`
+  is worn (`wear`) while the album or its editor is open, until the user picks something in the menu; it never changes
+  their own choice.
 - **Palettes and brightness** (`ThemeService` sets `data-palette` and `data-bs-theme` on `<html>`;
   `public/theme-init.js`, loaded by `index.html`, applies both before boot). Palettes are Sunset (default), Ocean and
   Meadow, defined in `src/themes.css`; shapes, font (self-hosted Nunito) and shared looks are in `src/styles.css`. To
-  add a palette: a light and a dark block plus a swatch in `themes.css`, then `Palette`, `theme-init.js` and the menu
-  in `app.ts`. Everything must work in every palette, light and dark, with WCAG AA text contrast. Never use classes with fixed
+  add a palette: a light and a dark block plus a swatch in `themes.css`, then `Palette` and `PALETTES` in
+  `theme.service.ts` and `theme-init.js`. Everything must work in every palette, light and dark, with WCAG AA text contrast. Never use classes with fixed
   light colours (`text-bg-light`, `btn-light`, `bg-light`, `bg-white`, `text-dark`); use `bg-body-tertiary text-body`,
   `btn-outline-secondary` and the other `--bs-body-*` tokens. Theme-dependent component CSS goes under
   `:host-context([data-bs-theme='dark'])`, not `prefers-color-scheme`. Check visual changes in all palettes, light and dark.

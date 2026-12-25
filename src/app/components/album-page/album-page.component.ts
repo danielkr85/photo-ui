@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input, output, signal } from '@angular/core';
-import { AlbumElement, AlbumItem, AlbumPage } from '../../models/album.model';
+import { AlbumCrop, AlbumElement, AlbumItem, AlbumPage } from '../../models/album.model';
 import { fontFamily, stickerLabel, stickerUrl } from '../../shared/album-themes';
 import { VideoBadgeComponent } from '../video-badge/video-badge.component';
 
@@ -18,6 +18,21 @@ export function placement(e: {
     width: `calc(var(--u) * ${e.width})`,
     height: `calc(var(--u) * ${e.height})`,
     rotate: `${e.rotation}deg`,
+  };
+}
+
+/** How a picture (or clip) lies in its frame. In percent only, so it holds for every size of frame and picture. */
+export function cropStyle(crop: AlbumCrop | null): Record<string, string> | null {
+  if (!crop) {
+    return null;
+  }
+  const { x, y, zoom } = crop;
+  return {
+    width: `${zoom * 100}%`,
+    height: `${zoom * 100}%`,
+    left: `${-x * (zoom - 1) * 100}%`,
+    top: `${-y * (zoom - 1) * 100}%`,
+    'object-position': `${x * 100}% ${y * 100}%`,
   };
 }
 
@@ -48,6 +63,7 @@ export class AlbumPageComponent {
   /** Videos whose clip has begun: until then the still picture shows. */
   readonly started = signal<ReadonlySet<string>>(new Set());
   readonly placement = placement;
+  readonly cropStyle = cropStyle;
   readonly stickerUrl = stickerUrl;
   readonly fontFamily = fontFamily;
   readonly pattern = computed(() => {

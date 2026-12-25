@@ -7,6 +7,14 @@
   z-index: 1020;
 }
 
+/* Beside a list in a panel instead of the page. */
+:host(.inline) {
+  position: relative;
+  inset: auto;
+  z-index: 1;
+  margin-block: 0.5rem; /* half of a label sticks out at either end */
+}
+
 .rail {
   position: relative;
   height: 100%;

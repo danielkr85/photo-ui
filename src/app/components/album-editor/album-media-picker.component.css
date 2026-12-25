@@ -1,6 +1,28 @@
+/* As high as the panel it is in, so that the list scrolls and the filters and the time slider stay. */
+:host(:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+  height: calc(70vh - 2rem);
+}
+
+.results {
+  display: flex;
+  flex: 1;
+  gap: 0.25rem;
+  min-height: 0;
+}
+
+.list {
+  flex: 1;
+  min-width: 0;
+  padding: 3px; /* for the outlines */
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
 .photos {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
   gap: 6px;
 }
 

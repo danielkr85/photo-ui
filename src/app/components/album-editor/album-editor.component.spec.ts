@@ -1,14 +1,18 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { Album, MediaElement } from '../../models/album.model';
+import { TimelineMonth } from '../../models/media.model';
 import { album, albumItem, mediaElement, mediaSummary } from '../../testing/api-fixtures';
+import { TimelineScrubberComponent } from '../timeline-scrubber/timeline-scrubber.component';
 import { AlbumEditorComponent } from './album-editor.component';
 
 const URL = `${environment.apiUrl}/albums/a1`;
 const LIBRARY = `${environment.apiUrl}/media?size=60&owner=me`;
+const TIMELINE = `${environment.apiUrl}/media/timeline?owner=me`;
 
 describe('AlbumEditorComponent', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -17,7 +21,7 @@ describe('AlbumEditorComponent', () => {
     vi.useRealTimers();
   });
 
-  async function setup(loaded: Album) {
+  async function setup(loaded: Album, months: TimelineMonth[] = []) {
     TestBed.configureTestingModule({
       imports: [AlbumEditorComponent],
       providers: [
@@ -35,6 +39,7 @@ describe('AlbumEditorComponent', () => {
     http.expectOne(URL).flush(loaded);
     fixture.detectChanges();
     http.expectOne(LIBRARY).flush({ items: [mediaSummary('m2')], nextCursor: null });
+    http.expectOne(TIMELINE).flush(months);
     fixture.detectChanges();
     const component = fixture.componentInstance;
     const root = fixture.nativeElement as HTMLElement;
@@ -86,6 +91,7 @@ describe('AlbumEditorComponent', () => {
       title: 'Christmas 2026',
       description: null,
       theme: 'christmas',
+      siteTheme: { palette: null, brightness: null },
       pages: store.pages(),
       music: { kind: 'NONE', tune: null },
     });
@@ -105,6 +111,122 @@ describe('AlbumEditorComponent', () => {
     const again = http.expectOne(URL);
     expect(again.request.body.version).toBe(5);
     again.flush({ ...one(), version: 6 });
+  });
+
+  it('moves and zooms a photo inside its frame, which stays put', async () => {
+    const { http, fixture, store, root, stage, pointer } = await setup(one());
+    pointer('pointerdown', root.querySelector('[data-element=e1]')!, 100, 100);
+    pointer('pointerup', stage, 100, 100);
+    stage.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    fixture.detectChanges();
+    const inside = root.querySelector<HTMLElement>('.selection.cropping')!;
+    expect(root.querySelector('.handle')).toBeNull();
+    expect(root.querySelector<HTMLImageElement>('.ghosts img')!.src).toContain('m1/preview.webp');
+
+    // The opening is 352 by 252 page units, the picture 352 by 264: only up and down is left to go.
+    pointer('pointerdown', inside, 100, 100);
+    pointer('pointermove', stage, 110, 101.5);
+    pointer('pointerup', stage, 110, 101.5);
+    expect(first(store)).toMatchObject({ x: 100, y: 100, crop: { x: 0.5, y: 0.25, zoom: 1 } });
+
+    const zoomIn = root.querySelector<HTMLElement>('.crop-bar [aria-label="Zoom in"]')!;
+    pointer('pointerdown', zoomIn, 0, 0);
+    zoomIn.click();
+    fixture.detectChanges();
+    expect(first(store).crop!.zoom).toBe(1.25);
+    const picture = root.querySelector<HTMLElement>('[data-element=e1] .picture img')!;
+    expect(picture.style.width).toBe('125%');
+
+    const element = root.querySelector('[data-element=e1]')!;
+    const press = (key: string) => {
+      element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      fixture.detectChanges();
+    };
+    press('ArrowRight');
+    expect(first(store).crop!.x).toBeLessThan(0.5);
+    press('Delete'); // not while inside
+    press('Escape');
+    expect(root.querySelector('.cropping')).toBeNull();
+    expect(store.selectedId()).toBe('e1');
+
+    await vi.advanceTimersByTimeAsync(1300);
+    const save = http.expectOne(URL);
+    expect(save.request.body.pages[0].elements[0].crop).toEqual(first(store).crop);
+    save.flush({ ...one(), version: 5 });
+
+    press('Enter');
+    expect(root.querySelector('.cropping')).not.toBeNull();
+    root.querySelector<HTMLElement>('.crop-bar [aria-label="Back to the middle"]')!.click();
+    expect(first(store).crop).toBeNull();
+    pointer('pointerdown', stage, 590, 440); // beside it
+    expect(root.querySelector('.selection')).toBeNull();
+    await vi.advanceTimersByTimeAsync(1300);
+    http.expectOne(URL).flush({ ...one(), version: 6 });
+  });
+
+  it('finds photos with the time slider', async () => {
+    const months = ['2021-06', '2020-03', '2019-12'].map((month) => ({
+      month,
+      count: 5,
+      cursor: `${month}-28`,
+    }));
+    const { http, fixture, root } = await setup(one(), months);
+    const slider = fixture.debugElement.query(By.directive(TimelineScrubberComponent));
+    const scrubber = slider.componentInstance as TimelineScrubberComponent;
+    expect(scrubber.current()).toBe('2021-06'); // the month of the photo on top
+    const list = (item: string) => {
+      const request = http.expectOne((r) => r.url === `${environment.apiUrl}/media`);
+      request.flush({ items: [mediaSummary(item)], nextCursor: null });
+      fixture.detectChanges();
+      const { params } = request.request;
+      return [params.get('from'), params.get('to'), params.get('owner')];
+    };
+
+    scrubber.picked.emit(months[1]);
+    expect(list('m3')).toEqual([null, '2020-03-31', 'me']);
+    const picker = root.querySelector('app-album-media-picker')!;
+    expect(picker.querySelector('[role=status]')!.textContent).toContain('Until');
+
+    scrubber.periodPicked.emit({ from: '2019-12-01', to: '2020-03-31' });
+    expect(list('m4')).toEqual(['2019-12-01', '2020-03-31', 'me']);
+    expect(scrubber.period()).toEqual({ from: '2019-12-01', to: '2020-03-31' });
+
+    scrubber.picked.emit(months[2]); // within the period
+    expect(list('m5')).toEqual(['2019-12-01', '2019-12-31', 'me']);
+    scrubber.picked.emit(months[0]); // beyond it, and the newest there is
+    expect(list('m6')).toEqual([null, null, 'me']);
+
+    scrubber.picked.emit(months[2]);
+    list('m7');
+    Array.from(picker.querySelectorAll('button'))
+      .find((b) => b.textContent!.trim() === 'All dates')!
+      .click();
+    expect(list('m8')).toEqual([null, null, 'me']);
+  });
+
+  it('gives the site a look for as long as the album is open', async () => {
+    const { http, fixture, component, store, root } = await setup(one());
+    const html = document.documentElement;
+    component.tab.set('page');
+    fixture.detectChanges();
+    for (const [id, value] of [
+      ['sitePalette', 'ocean'],
+      ['siteBrightness', 'dark'],
+    ]) {
+      const select = root.querySelector<HTMLSelectElement>(`#${id}`)!;
+      expect(select.value).toBe('');
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    }
+    expect([html.dataset['palette'], html.dataset['bsTheme']]).toEqual(['ocean', 'dark']);
+    store.undo();
+    fixture.detectChanges();
+    expect(html.dataset['bsTheme']).toBe('light');
+    await vi.advanceTimersByTimeAsync(1300);
+    const save = http.expectOne(URL);
+    expect(save.request.body.siteTheme).toEqual({ palette: 'ocean', brightness: null });
+    save.flush({ ...one(), version: 5 });
   });
 
   it('selects without moving on a click, and works with the keyboard', async () => {

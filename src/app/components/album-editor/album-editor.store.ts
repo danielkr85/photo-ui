@@ -5,20 +5,31 @@ import {
   Album,
   AlbumBackground,
   AlbumContent,
+  AlbumCrop,
   AlbumElement,
   AlbumFrame,
   AlbumItem,
   AlbumPage,
+  AlbumSiteTheme,
   coveredItem,
   MAX_ELEMENTS,
   MAX_PAGES,
+  MediaElement,
   PAGE_HEIGHT,
   PAGE_WIDTH,
 } from '../../models/album.model';
 import { apiErrorMessage } from '../../models/api-error.model';
 import { MediaSummary } from '../../models/media.model';
 import { AlbumService } from '../../services/album.service';
-import { fit, move, normalizeAngle, placeAt, restack } from '../../shared/album-geometry';
+import {
+  fit,
+  frameOpening,
+  move,
+  normalizeAngle,
+  placeAt,
+  recrop,
+  restack,
+} from '../../shared/album-geometry';
 import { themeById } from '../../shared/album-themes';
 import { newId } from '../../shared/ids';
 
@@ -66,6 +77,18 @@ export class AlbumEditorStore implements OnDestroy {
   readonly selected = computed<AlbumElement | null>(
     () => this.page()?.elements.find((e) => e.id === this.selectedId()) ?? null,
   );
+  /** The selected element, if it shows a picture that can be moved within its frame. */
+  readonly croppable = computed<MediaElement | null>(() => {
+    const e = this.selected();
+    return e?.kind === 'MEDIA' && this.items().get(e.mediaId)?.thumbUrl ? e : null;
+  });
+  private readonly cropId = signal<string | null>(null);
+  /** The photo being moved and zoomed within its frame, which stays put meanwhile. */
+  readonly cropping = computed(() => {
+    const e = this.croppable();
+    return e?.id === this.cropId() ? e : null;
+  });
+  readonly siteTheme = computed(() => this.content()?.siteTheme ?? null);
   /** Items on any page. */
   readonly placed = computed<ReadonlySet<string>>(
     () =>
@@ -91,8 +114,8 @@ export class AlbumEditorStore implements OnDestroy {
 
   open(album: Album): void {
     clearTimeout(this.timer);
-    const { title, description, theme, pages, music } = album;
-    const content = { title, description, theme, pages, music };
+    const { title, description, theme, siteTheme, pages, music } = album;
+    const content = { title, description, theme, siteTheme, pages, music };
     this.album.set(album);
     this.version = album.version;
     this.content.set(content);
@@ -260,11 +283,15 @@ export class AlbumEditorStore implements OnDestroy {
     }
   }
 
+  setSiteTheme(change: Partial<AlbumSiteTheme>): void {
+    this.change((c) => ({ ...c, siteTheme: { ...c.siteTheme, ...change } }));
+  }
+
   // ---- Pages ----
 
   showPage(index: number): void {
     this.wantedPage.set(Math.max(0, index));
-    this.selectedId.set(null);
+    this.select(null);
   }
 
   addPage(): void {
@@ -355,6 +382,9 @@ export class AlbumEditorStore implements OnDestroy {
   // ---- Elements of the shown page ----
 
   select(id: string | null): void {
+    if (id !== this.cropId()) {
+      this.cropId.set(null);
+    }
     this.selectedId.set(id);
   }
 
@@ -397,6 +427,7 @@ export class AlbumEditorStore implements OnDestroy {
         rotation: 0,
         mediaId: media.id,
         frame: { ...this.theme().frame },
+        crop: null,
         caption: null,
       },
       at,
@@ -451,6 +482,33 @@ export class AlbumEditorStore implements OnDestroy {
       }
       return { ...e, frame: change && { ...(e.frame ?? this.theme().frame), ...change } };
     }, 'frame');
+  }
+
+  /** Starts or ends moving the selected photo within its frame. */
+  setCropping(on: boolean): void {
+    this.cropId.set(on ? (this.croppable()?.id ?? null) : null);
+  }
+
+  /** The shape of an element's whole picture: width by height. */
+  ratio(e: MediaElement): number {
+    const { width, height } = this.items().get(e.mediaId) ?? {};
+    return width && height ? width / height : 4 / 3;
+  }
+
+  /** Moves and enlarges the photo within its frame; in page units, as the turned frame sees it. */
+  recrop(change: Parameters<typeof recrop>[3], key = 'crop'): void {
+    this.setCrop((e) => {
+      const opening = frameOpening(e.width, e.height, e.frame);
+      return recrop(e.crop, opening, this.ratio(e), change);
+    }, key);
+  }
+
+  resetCrop(): void {
+    this.setCrop(() => null);
+  }
+
+  private setCrop(crop: (e: MediaElement) => AlbumCrop | null, key: string | null = null): void {
+    this.update((e) => (e.kind === 'MEDIA' ? { ...e, crop: crop(e) } : e), key);
   }
 
   /** Gives every photo and video in the album the selected one's frame. */

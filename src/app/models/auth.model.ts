@@ -4,6 +4,12 @@
  */
 export type UserRole = 'ALBUM_VIEWER' | 'USER' | 'ADMIN';
 
+/** How a user likes the site to look (see ThemeService for the values). */
+export interface UserTheme {
+  palette: string;
+  brightness: string;
+}
+
 export interface User {
   id: number;
   email: string;
@@ -15,6 +21,8 @@ export interface User {
   googleLinked: boolean;
   /** Whether the user has chosen a PIN for sensitive items. */
   pinSet: boolean;
+  /** Null until they choose one. */
+  theme: UserTheme | null;
   createdAt: string;
   updatedAt: string;
 }

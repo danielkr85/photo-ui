@@ -59,6 +59,55 @@ describe('AlbumViewerComponent', () => {
       },
     );
 
+  it('zooms the page in full screen, and photos wherever they open', async () => {
+    const { http, component, root, settle } = await setup();
+    http.expectOne(URL).flush(shared());
+    await settle();
+    const press = (key: string) =>
+      document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    const book = root.querySelector<HTMLElement>('app-album-book')!;
+    press('z');
+    expect(book.style.transform).toBe('');
+
+    press('f');
+    await settle();
+    press('z');
+    expect(book.style.transform).toContain('scale(2.5)');
+    await settle();
+    expect(root.querySelector('.show [aria-label="Show the whole page"]')).not.toBeNull();
+    press('Escape'); // back to the whole page first
+    expect(book.style.transform).toBe('');
+    expect(component.full()).toBe(true);
+    press('+');
+    expect(book.style.transform).toContain('scale(1.4)');
+    press('ArrowRight');
+    await settle();
+    expect(book.style.transform).toBe('');
+    press('ArrowLeft');
+    await settle();
+
+    root.querySelector<HTMLElement>('app-album-page button')!.click();
+    await settle();
+    const dialog = root.querySelector('dialog')!;
+    const photo = dialog.querySelector<HTMLElement>('.photo')!;
+    dialog.querySelector<HTMLElement>('[aria-label="Zoom in"]')!.click();
+    expect(photo.style.transform).toContain('scale(2.5)');
+    expect(book.style.transform).toBe('');
+    dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+    expect(photo.style.transform).toBe('');
+    expect(component.opened()).not.toBeNull();
+    component.popped();
+  });
+
+  it('brings along the look the album maker chose for the site', async () => {
+    const { http, settle } = await setup();
+    const siteTheme = { palette: 'meadow', brightness: 'dark' } as const;
+    http.expectOne(URL).flush({ ...shared(), siteTheme });
+    await settle();
+    const { palette, bsTheme } = document.documentElement.dataset;
+    expect([palette, bsTheme]).toEqual(['meadow', 'dark']);
+  });
+
   it('turns pages and opens photos without asking the library for them', async () => {
     const { http, component, root, settle } = await setup();
     http.expectOne(URL).flush(shared());

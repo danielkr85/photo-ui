@@ -52,6 +52,21 @@
   animation-duration: 0.3s;
 }
 
+/* Where the user zooms into something (see shared/zoom-pan.directive.ts): fingers drag and pinch it, not the page. */
+.zoom-pan {
+  overflow: hidden;
+  touch-action: none;
+}
+
+.zoom-pan.zoomed {
+  cursor: grab;
+}
+
+.zoom-pan.zoom-dragging,
+.zoom-pan.zoom-dragging * {
+  cursor: grabbing !important;
+}
+
 /* Controls and notes lying on photos, in both viewers: dark glass with light icons, whatever the theme. */
 .glass {
   border: 0;

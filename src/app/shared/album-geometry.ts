@@ -1,4 +1,11 @@
-import { AlbumElement, PAGE_HEIGHT, PAGE_WIDTH } from '../models/album.model';
+import {
+  AlbumCrop,
+  AlbumElement,
+  AlbumFrame,
+  MAX_CROP_ZOOM,
+  PAGE_HEIGHT,
+  PAGE_WIDTH,
+} from '../models/album.model';
 
 /** Pure geometry of the album canvas. Angles in degrees, clockwise; lengths in page units. */
 
@@ -20,6 +27,7 @@ export const MIN_SIZE = 30;
 export const MAX_SIZE = 2400;
 
 const round = (n: number) => Math.round(n * 10) / 10;
+const fine = (n: number) => Math.round(n * 1e5) / 1e5;
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
 /** Moves a box, keeping its centre on the page so it can always be grabbed again. */
@@ -44,9 +52,7 @@ export function resize<T extends Box>(box: T, handle: Handle, dx: number, dy: nu
   const angle = (box.rotation * Math.PI) / 180;
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
-  // The movement as the turned box sees it.
-  const localX = dx * cos + dy * sin;
-  const localY = -dx * sin + dy * cos;
+  const { x: localX, y: localY } = turnedBack(dx, dy, box.rotation);
   let width = box.width + handle.sx * localX;
   let height = box.height + handle.sy * localY;
   if (handle.sx && handle.sy) {
@@ -115,6 +121,81 @@ export function fit(
   return ratio >= 1
     ? { width: edge, height: round(edge / ratio) }
     : { width: round(edge * ratio), height: edge };
+}
+
+/** An instant photo's lower edge is this many times as wide as the others (as in album-page.component.css). */
+const POLAROID_FOOT = 3.6;
+export const CENTRED: AlbumCrop = { x: 0.5, y: 0.5, zoom: 1 };
+
+interface Area {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** The opening of a photo's frame, from the element's upper left corner. */
+export function frameOpening(width: number, height: number, frame: AlbumFrame | null): Area {
+  const edge = frame?.width ?? 0;
+  const foot = frame?.style === 'polaroid' ? edge * POLAROID_FOOT : edge;
+  return {
+    x: edge,
+    y: edge,
+    width: Math.max(1, width - 2 * edge),
+    height: Math.max(1, height - edge - foot),
+  };
+}
+
+/** Where the whole picture lies, seen from the opening's upper left corner. `ratio`: its width by its height. */
+export function croppedPicture(crop: AlbumCrop | null, opening: Area, ratio: number): Area {
+  const { x, y, zoom } = crop ?? CENTRED;
+  const width = Math.max(opening.width, opening.height * ratio) * zoom;
+  const height = width / ratio;
+  return { x: -x * (width - opening.width), y: -y * (height - opening.height), width, height };
+}
+
+/**
+ * Moves the picture behind its frame by (dx, dy) and enlarges it around the point `at` of the opening (its middle by
+ * default), as far as it still fills the frame.
+ */
+export function recrop(
+  crop: AlbumCrop | null,
+  opening: Area,
+  ratio: number,
+  change: { dx?: number; dy?: number; factor?: number; at?: { x: number; y: number } },
+): AlbumCrop {
+  const old = croppedPicture(crop, opening, ratio);
+  const { zoom: before, x: oldX, y: oldY } = crop ?? CENTRED;
+  const zoom = clamp(before * (change.factor ?? 1), 1, MAX_CROP_ZOOM);
+  const factor = zoom / before;
+  const at = change.at ?? { x: opening.width / 2, y: opening.height / 2 };
+  // How far across the part that sticks out; where nothing does, the place makes no difference yet.
+  const place = (
+    start: number,
+    by: number,
+    point: number,
+    size: number,
+    room: number,
+    was: number,
+  ) => {
+    const hidden = size * factor - room;
+    const moved = point - (point - start - by) * factor;
+    return hidden < 0.01 ? was : clamp(-moved / hidden, 0, 1);
+  };
+  return {
+    x: fine(place(old.x, change.dx ?? 0, at.x, old.width, opening.width, oldX)),
+    y: fine(place(old.y, change.dy ?? 0, at.y, old.height, opening.height, oldY)),
+    zoom: fine(zoom),
+  };
+}
+
+/** A movement on the page as something turned by `rotation` degrees sees it. */
+export function turnedBack(dx: number, dy: number, rotation: number): { x: number; y: number } {
+  const angle = (rotation * Math.PI) / 180;
+  return {
+    x: dx * Math.cos(angle) + dy * Math.sin(angle),
+    y: -dx * Math.sin(angle) + dy * Math.cos(angle),
+  };
 }
 
 /** Moves an element in the stack; later elements lie on top. */

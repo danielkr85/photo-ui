@@ -9,6 +9,7 @@ export const TEST_USER: User = {
   passwordLogin: true,
   googleLinked: false,
   pinSet: false,
+  theme: null,
   createdAt: '2026-11-09T14:32:58',
   updatedAt: '2026-11-09T14:32:58',
 };

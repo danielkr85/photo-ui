@@ -17,7 +17,9 @@ import { apiErrorMessage } from '../../models/api-error.model';
 import { AlbumMusicService } from '../../services/album-music.service';
 import { AlbumService } from '../../services/album.service';
 import { SensitiveService } from '../../services/sensitive.service';
+import { ThemeService } from '../../services/theme.service';
 import { heroTransition } from '../../shared/hero-transition';
+import { ZoomPanDirective } from '../../shared/zoom-pan.directive';
 import { AlbumBookComponent } from '../album-book/album-book.component';
 import { SoundButtonComponent } from '../sound-button/sound-button.component';
 
@@ -30,11 +32,11 @@ const IDLE_MS = 2500;
 /**
  * An album for looking at: one page at a time (?page=2), photos and videos open large. Everything comes with the
  * album itself, because people it is shared with can't open the items in the library. Its music plays from the start; F or
- * the button shows it full screen.
+ * the button shows it full screen, where the page can be zoomed like the opened photos.
  */
 @Component({
   selector: 'app-album-viewer',
-  imports: [AlbumBookComponent, RouterLink, SoundButtonComponent],
+  imports: [AlbumBookComponent, RouterLink, SoundButtonComponent, ZoomPanDirective],
   providers: [AlbumMusicService],
   templateUrl: './album-viewer.component.html',
   styleUrl: './album-viewer.component.css',
@@ -42,6 +44,7 @@ const IDLE_MS = 2500;
 export class AlbumViewerComponent {
   private readonly albumService = inject(AlbumService);
   private readonly sensitive = inject(SensitiveService);
+  private readonly themes = inject(ThemeService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly appRef = inject(ApplicationRef);
@@ -99,6 +102,8 @@ export class AlbumViewerComponent {
   readonly hasNext = computed(() => this.openIndex() < this.gallery().length - 1);
 
   private readonly show = viewChild<ElementRef<HTMLElement>>('show');
+  private readonly pageZoom = viewChild('pageZoom', { read: ZoomPanDirective });
+  private readonly photoZoom = viewChild('photoZoom', { read: ZoomPanDirective });
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
   private loadedAt = 0;
   private touch: { x: number; y: number } | null = null;
@@ -133,6 +138,7 @@ export class AlbumViewerComponent {
       next: (album) => {
         const first = !this.album();
         this.album.set(album);
+        this.themes.wear(album.id, album.siteTheme);
         if (first) {
           this.music.play(album.music, album.songs);
         }
@@ -181,6 +187,19 @@ export class AlbumViewerComponent {
     if (next) {
       this.stepped.set(true);
       this.showItem(next.element.id);
+    }
+  }
+
+  /** Escape shows all of a zoomed photo first. */
+  cancel(event: Event): void {
+    const zoom = this.photoZoom();
+    // The browser doesn't always let a page stop its dialog from closing.
+    const stopped = event.cancelable;
+    event.preventDefault();
+    if (stopped && zoom?.zoomed()) {
+      zoom.reset();
+    } else {
+      this.close();
     }
   }
 
@@ -274,6 +293,10 @@ export class AlbumViewerComponent {
   @HostListener('document:keydown', ['$event'])
   onKey(event: KeyboardEvent): void {
     if (event.key === 'Escape' && this.full() && !this.openId()) {
+      if (this.pageZoom()?.zoomed()) {
+        this.pageZoom()?.reset();
+        return;
+      }
       this.toggleFull(); // without the browser's own full screen, nobody else does it
       return;
     }
@@ -286,6 +309,7 @@ export class AlbumViewerComponent {
     if (event.key.toLowerCase() === 'f' && !this.openId()) {
       this.toggleFull();
     }
+    this.zoomKey(event.key.toLowerCase());
     if (!by) {
       return;
     }
@@ -296,9 +320,27 @@ export class AlbumViewerComponent {
     }
   }
 
+  /** What the zoom keys and swiping are about now: the open photo, or the page in full screen. */
+  private zoomable(): ZoomPanDirective | undefined {
+    return this.openId() ? this.photoZoom() : this.full() ? this.pageZoom() : undefined;
+  }
+
+  private zoomKey(key: string): void {
+    const zoom = this.zoomable();
+    if (key === 'z') {
+      zoom?.toggle();
+    } else if (key === '+' || key === '=') {
+      zoom?.zoomBy(1);
+    } else if (key === '-') {
+      zoom?.zoomBy(-1);
+    }
+  }
+
   touchStart(event: TouchEvent): void {
     const [first] = Array.from(event.touches);
-    this.touch = event.touches.length === 1 ? { x: first.clientX, y: first.clientY } : null;
+    // Zoomed in, one finger moves the picture around.
+    const swipes = event.touches.length === 1 && !this.zoomable()?.zoomed();
+    this.touch = swipes ? { x: first.clientX, y: first.clientY } : null;
   }
 
   touchEnd(event: TouchEvent): void {

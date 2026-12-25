@@ -17,6 +17,7 @@ export function user(id: number, displayName: string, overrides: Partial<User> =
     passwordLogin: false,
     googleLinked: true,
     pinSet: false,
+    theme: null,
     createdAt: STAMP,
     updatedAt: STAMP,
     ...overrides,
@@ -199,6 +200,7 @@ export function mediaElement(
     rotation: 0,
     mediaId,
     frame: { style: 'lights', color: '#7d0f1f', width: 24 },
+    crop: null,
     caption: null,
     ...overrides,
   };
@@ -215,6 +217,7 @@ export function album(
     title: 'Christmas 2026',
     description: null,
     theme: 'christmas',
+    siteTheme: { palette: null, brightness: null },
     ownerName: 'Me',
     mine: true,
     canEdit: true,

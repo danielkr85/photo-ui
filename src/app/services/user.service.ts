@@ -7,6 +7,7 @@ import {
   CreateUserRequest,
   UpdateUserRequest,
   User,
+  UserTheme,
 } from '../models/user.model';
 
 /** The signed-in user's own profile. */
@@ -17,6 +18,11 @@ export class UserService {
 
   getCurrentUser(): Observable<User> {
     return this.http.get<User>(this.baseUrl);
+  }
+
+  /** Remembers how the user likes the site to look, for all their devices. */
+  setTheme(theme: UserTheme): Observable<User> {
+    return this.http.put<User>(`${this.baseUrl}/theme`, theme);
   }
 
   /**

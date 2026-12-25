@@ -1,5 +1,18 @@
 import { StickerElement } from '../models/album.model';
-import { angleTo, fit, move, resize, resizeCursor, restack, snapAngle } from './album-geometry';
+import {
+  angleTo,
+  CENTRED,
+  croppedPicture,
+  fit,
+  frameOpening,
+  move,
+  recrop,
+  resize,
+  resizeCursor,
+  restack,
+  snapAngle,
+  turnedBack,
+} from './album-geometry';
 import { FRAMES, PATTERNS, themeById, THEMES, TRANSITIONS } from './album-themes';
 import { frequency, readTune, TUNES } from './album-tunes';
 
@@ -78,6 +91,52 @@ describe('album geometry', () => {
     expect(order('back', 'c')).toBe('cab');
     expect(order('up', 'a')).toBe('bac');
     expect(order('down', 'a')).toBe('abc');
+  });
+});
+
+describe('a photo in its frame', () => {
+  // Twice as wide as the opening is high: 200 of its 400 units stick out to the sides.
+  const opening = frameOpening(240, 240, { style: 'simple', color: '#ffffff', width: 20 });
+
+  it('sees the opening the frame leaves', () => {
+    expect(opening).toEqual({ x: 20, y: 20, width: 200, height: 200 });
+    const instant = { style: 'polaroid', color: '#ffffff', width: 20 };
+    expect(frameOpening(240, 312, instant)).toEqual({ x: 20, y: 20, width: 200, height: 220 });
+    expect(frameOpening(240, 100, null)).toEqual({ x: 0, y: 0, width: 240, height: 100 });
+  });
+
+  it('is centred and fills the frame at first', () => {
+    const whole = { x: -100, y: -0, width: 400, height: 200 };
+    expect(croppedPicture(null, opening, 2)).toEqual(whole);
+  });
+
+  it('moves with the pointer until its edge', () => {
+    expect(recrop(null, opening, 2, { dx: 50, dy: 30 })).toEqual({ x: 0.25, y: 0.5, zoom: 1 });
+    expect(recrop(null, opening, 2, { dx: -999 })).toEqual({ x: 1, y: 0.5, zoom: 1 });
+  });
+
+  it('zooms around a point, which stays where it is', () => {
+    const at = { x: 40, y: 150 };
+    const before = { x: 0.3, y: 0.6, zoom: 1.5 };
+    const after = recrop(before, opening, 2, { factor: 1.4, at });
+    expect(after.zoom).toBeCloseTo(2.1);
+    const spot = (crop: typeof before) => {
+      const p = croppedPicture(crop, opening, 2);
+      return [(at.x - p.x) / p.width, (at.y - p.y) / p.height];
+    };
+    expect(spot(after)[0]).toBeCloseTo(spot(before)[0], 3);
+    expect(spot(after)[1]).toBeCloseTo(spot(before)[1], 3);
+  });
+
+  it('never shows less than fills the frame, nor more than five times that', () => {
+    expect(recrop({ x: 1, y: 1, zoom: 2 }, opening, 2, { factor: 0.1 }).zoom).toBe(1);
+    expect(recrop(CENTRED, opening, 2, { factor: 99 })).toEqual({ ...CENTRED, zoom: 5 });
+  });
+
+  it('follows the pointer in a turned frame too', () => {
+    const seen = turnedBack(0, 10, 90);
+    expect(seen.x).toBeCloseTo(10);
+    expect(seen.y).toBeCloseTo(0);
   });
 });
 

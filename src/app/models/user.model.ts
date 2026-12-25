@@ -1,6 +1,6 @@
 import { UserRole } from './auth.model';
 
-export type { User, UserRole } from './auth.model';
+export type { User, UserRole, UserTheme } from './auth.model';
 
 export interface ChangePasswordRequest {
   currentPassword: string;

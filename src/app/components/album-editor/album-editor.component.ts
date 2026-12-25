@@ -1,26 +1,41 @@
 import {
+  afterRenderEffect,
   Component,
   computed,
+  effect,
   ElementRef,
   HostListener,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ALBUM_TITLE_MAX_LENGTH, AlbumElement, PAGE_WIDTH } from '../../models/album.model';
+import {
+  ALBUM_TITLE_MAX_LENGTH,
+  AlbumElement,
+  MAX_CROP_ZOOM,
+  MediaElement,
+  PAGE_HEIGHT,
+  PAGE_WIDTH,
+} from '../../models/album.model';
 import { apiErrorMessage } from '../../models/api-error.model';
 import { AlbumService } from '../../services/album.service';
 import { SensitiveService } from '../../services/sensitive.service';
+import { ThemeService } from '../../services/theme.service';
 import {
   angleTo,
+  croppedPicture,
+  frameOpening,
   Handle,
   move,
   resize,
   resizeCursor,
   snapAngle,
+  turnedBack,
 } from '../../shared/album-geometry';
+import { PointerTracker, wheelFactor } from '../../shared/pointers';
 import { AlbumBookComponent } from '../album-book/album-book.component';
 import { AlbumPageComponent, placement } from '../album-page/album-page.component';
 import { AlbumEditorStore } from './album-editor.store';
@@ -63,7 +78,7 @@ let gestures = 0;
 
 /**
  * The album canvas: photos, videos, stickers and text are dragged, sized by their handles and turned on the page,
- * with the pointer or the keyboard. Everything is saved as you go.
+ * with the pointer or the keyboard. A double click moves a photo within its frame instead. Everything is saved as you go.
  */
 @Component({
   selector: 'app-album-editor',
@@ -85,11 +100,13 @@ let gestures = 0;
 export class AlbumEditorComponent {
   private readonly albumService = inject(AlbumService);
   private readonly sensitive = inject(SensitiveService);
+  private readonly themes = inject(ThemeService);
   private readonly router = inject(Router);
   private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
   readonly store = inject(AlbumEditorStore);
 
   readonly titleMax = ALBUM_TITLE_MAX_LENGTH;
+  readonly maxZoom = MAX_CROP_ZOOM;
   readonly handles = HANDLES;
   readonly placement = placement;
   readonly tabs: { id: Tab; label: string; icon: string }[] = [
@@ -122,11 +139,29 @@ export class AlbumEditorComponent {
 
   private readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
   private gesture: Gesture | null = null;
+  /** What drags and pinches a photo within its frame. */
+  private readonly cropPointers = new PointerTracker();
+  private cropKey = '';
   private refreshedAt = Date.now();
   private leaveAnyway = false;
 
   constructor() {
     this.load();
+    // The maker sees the album with the look it brings along.
+    effect(() => {
+      const look = this.store.siteTheme();
+      if (look) {
+        untracked(() => this.themes.wear(this.id, look));
+      }
+    });
+    // The arrow keys move the photo right away, also after a click on the button beside the page.
+    const croppedId = computed(() => this.store.cropping()?.id);
+    afterRenderEffect(() => {
+      const id = croppedId();
+      if (id) {
+        this.elementNode(id)?.focus();
+      }
+    });
     this.sensitive.changes.pipe(takeUntilDestroyed()).subscribe((unlocked) => {
       if (unlocked) {
         this.store.refreshItems();
@@ -202,6 +237,18 @@ export class AlbumEditorComponent {
       return;
     }
     const target = event.target as HTMLElement;
+    if (target.closest('.crop-bar')) {
+      return;
+    }
+    if (this.store.cropping() && target.closest('.selection')) {
+      if (!this.cropPointers.count) {
+        this.cropKey = `gesture-${++gestures}`;
+      }
+      this.cropPointers.down(event);
+      this.stage()?.nativeElement.setPointerCapture?.(event.pointerId);
+      event.preventDefault();
+      return;
+    }
     const handle = target.closest<HTMLElement>('[data-handle]')?.dataset['handle'];
     if (!handle) {
       this.store.select(elementId(target));
@@ -233,13 +280,17 @@ export class AlbumEditorComponent {
     const stage = this.stage()?.nativeElement;
     stage?.setPointerCapture?.(event.pointerId);
     // For the keyboard to go on where the pointer stopped.
-    stage
-      ?.querySelector<HTMLElement>(`[data-element="${original.id}"]`)
-      ?.focus({ preventScroll: true });
+    this.elementNode(original.id)?.focus({ preventScroll: true });
     event.preventDefault();
   }
 
   pointerMove(event: PointerEvent): void {
+    const step = this.cropPointers.move(event);
+    if (step) {
+      const scale = this.pagePoint(event).scale;
+      this.cropBy(step.dx / scale, step.dy / scale, step.factor, step, this.cropKey);
+      return;
+    }
     const g = this.gesture;
     if (!g || g.pointerId !== event.pointerId) {
       return;
@@ -265,6 +316,9 @@ export class AlbumEditorComponent {
   }
 
   pointerUp(event: PointerEvent): void {
+    if (this.cropPointers.up(event)) {
+      return;
+    }
     const g = this.gesture;
     if (!g || g.pointerId !== event.pointerId) {
       return;
@@ -282,7 +336,10 @@ export class AlbumEditorComponent {
   }
 
   /** The browser took the pointer away: put things back. */
-  pointerCancel(): void {
+  pointerCancel(event: PointerEvent): void {
+    if (this.cropPointers.up(event)) {
+      return;
+    }
     const g = this.gesture;
     this.gesture = null;
     this.busyCursor.set(null);
@@ -304,7 +361,79 @@ export class AlbumEditorComponent {
     this.store.addDragged(this.pagePoint(event));
   }
 
-  private pagePoint(event: MouseEvent): { x: number; y: number; scale: number } {
+  // ---- A photo within its frame ----
+
+  /** A double click, or a double tap. */
+  doubleClick(event: Event): void {
+    if (!(event.target as HTMLElement).closest('.crop-bar')) {
+      this.store.setCropping(true);
+    }
+  }
+
+  cropWheel(event: WheelEvent): void {
+    event.preventDefault();
+    this.cropBy(0, 0, wheelFactor(event), { x: event.clientX, y: event.clientY }, 'crop');
+  }
+
+  zoomTo(zoom: number): void {
+    this.store.recrop({ factor: zoom / (this.store.cropping()?.crop?.zoom ?? 1) });
+  }
+
+  /** The whole picture, for showing faintly what lies outside its frame. */
+  ghost(e: MediaElement): { url: string | null; style: Record<string, string> } {
+    const item = this.store.items().get(e.mediaId);
+    const opening = frameOpening(e.width, e.height, e.frame);
+    const picture = croppedPicture(e.crop, opening, this.store.ratio(e));
+    const { rotate: _, ...style } = placement({
+      ...picture,
+      x: opening.x + picture.x,
+      y: opening.y + picture.y,
+      rotation: 0,
+    });
+    return { url: item?.previewUrl ?? item?.thumbUrl ?? null, style };
+  }
+
+  /** The controls lie over the half of the page where the photo isn't. */
+  barOnTop(e: MediaElement): boolean {
+    return e.y + e.height / 2 > PAGE_HEIGHT / 2;
+  }
+
+  /** Moves by page units and enlarges around a point on the screen. */
+  private cropBy(
+    dx: number,
+    dy: number,
+    factor: number,
+    at: { x: number; y: number },
+    key: string,
+  ): void {
+    const e = this.store.cropping();
+    if (!e) {
+      return;
+    }
+    const moved = turnedBack(dx, dy, e.rotation);
+    const { x, y } = this.pagePoint({ clientX: at.x, clientY: at.y });
+    const inside = turnedBack(x - e.x - e.width / 2, y - e.y - e.height / 2, e.rotation);
+    const opening = frameOpening(e.width, e.height, e.frame);
+    this.store.recrop(
+      {
+        dx: moved.x,
+        dy: moved.y,
+        factor,
+        at: { x: inside.x + e.width / 2 - opening.x, y: inside.y + e.height / 2 - opening.y },
+      },
+      key,
+    );
+  }
+
+  private elementNode(id: string): HTMLElement | null {
+    return this.stage()?.nativeElement.querySelector<HTMLElement>(`[data-element="${id}"]`) ?? null;
+  }
+
+  private pagePoint(event: { clientX: number; clientY: number }): {
+    x: number;
+    y: number;
+    scale: number;
+  } {
     const rect = this.stage()!.nativeElement.getBoundingClientRect();
     const scale = rect.width / PAGE_WIDTH || 1;
     return {
@@ -328,6 +457,20 @@ export class AlbumEditorComponent {
       return;
     }
     const step = event.shiftKey ? 50 : 10;
+    const onBar = (event.target as HTMLElement).closest('.crop-bar') !== null;
+    if (onBar && event.key !== 'Escape') {
+      return; // its slider and buttons use the same keys
+    }
+    const cropKeys: Record<string, () => void> = {
+      ArrowLeft: () => this.store.recrop({ dx: -step }),
+      ArrowRight: () => this.store.recrop({ dx: step }),
+      ArrowUp: () => this.store.recrop({ dy: -step }),
+      ArrowDown: () => this.store.recrop({ dy: step }),
+      '+': () => this.store.recrop({ factor: 1.1 }),
+      '-': () => this.store.recrop({ factor: 1 / 1.1 }),
+      Enter: () => this.store.setCropping(false),
+      Escape: () => this.store.setCropping(false),
+    };
     const actions: Record<string, () => void> = {
       ArrowLeft: () => this.store.nudge(-step, 0),
       ArrowRight: () => this.store.nudge(step, 0),
@@ -340,8 +483,9 @@ export class AlbumEditorComponent {
       Delete: () => this.store.removeSelected(),
       Backspace: () => this.store.removeSelected(),
       Escape: () => this.store.select(null),
+      ...(this.store.croppable() && { Enter: () => this.store.setCropping(true) }),
     };
-    const action = actions[event.key];
+    const action = (this.store.cropping() ? cropKeys : actions)[event.key];
     if (action) {
       event.preventDefault();
       action();

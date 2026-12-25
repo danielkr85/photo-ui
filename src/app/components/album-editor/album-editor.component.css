@@ -100,6 +100,100 @@
   }
 }
 
+/* Moving a photo within its frame: the rest of the picture shows faintly around it, but not beyond the page. */
+.ghosts {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ghost-place,
+.ghost-place img {
+  position: absolute;
+}
+
+.ghost-place img {
+  opacity: 0.4;
+  animation: appear 0.35s var(--app-ease);
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.selection.cropping {
+  cursor: grab;
+}
+
+.selection.cropping:active {
+  cursor: grabbing;
+}
+
+.crop-bar {
+  position: absolute;
+  z-index: 3;
+  bottom: 0.75rem;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  width: max-content;
+  max-width: calc(100% - 1rem);
+  padding: 0.25rem 0.5rem;
+  border-radius: 999px;
+  translate: -50%;
+  animation: appear 0.35s var(--app-ease);
+}
+
+.crop-bar.on-top {
+  top: 0.75rem;
+  bottom: auto;
+}
+
+.crop-bar button {
+  min-width: 2.25rem;
+  height: 2.25rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #fff;
+  transition: background-color 0.35s var(--app-ease);
+}
+
+.crop-bar button:hover:enabled {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.crop-bar button:disabled {
+  opacity: 0.4;
+}
+
+.crop-bar .done {
+  font-weight: 700;
+}
+
+.crop-bar input {
+  flex: 0 1 9rem;
+  min-width: 3rem;
+  accent-color: #fff;
+}
+
+.crop-bar :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ghost-place img,
+  .crop-bar {
+    animation: none;
+  }
+}
+
 .stage.busy .selection,
 .stage.busy .handle {
   cursor: inherit !important;

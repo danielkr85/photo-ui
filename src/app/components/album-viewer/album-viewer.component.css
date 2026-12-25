@@ -81,9 +81,19 @@ app-album-book {
   object-fit: contain;
 }
 
+/* Everything around the photo too, for the wheel and the fingers. */
+.photo-area {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* Exactly as large as the photo, so it grows out of the page without borders. */
 .photo {
   position: relative;
+  flex: none;
   width: min(100vw, 100dvh * var(--ratio));
   max-width: 100%;
   aspect-ratio: var(--ratio);
@@ -153,9 +163,14 @@ app-sound-button.control {
   right: 0.75rem;
 }
 
-.speaker {
+.speaker,
+.zoomer {
   top: 0.75rem;
   right: 4rem;
+}
+
+.zoomer.beside-speaker {
+  right: 7.25rem;
 }
 
 .before {

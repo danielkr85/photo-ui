@@ -42,13 +42,17 @@
 
   <div
     #show
+    #pageZoom="zoomPan"
     class="show"
+    [appZoomPan]="full()"
+    [zoomPanKey]="pageIndex()"
     [class.full]="full()"
     [class.idle]="idle()"
     (touchstart)="touchStart($event)"
     (touchend)="touchEnd($event)"
   >
     <app-album-book
+      data-zoom
       [pages]="a.pages"
       [index]="pageIndex()"
       [items]="items()"
@@ -80,6 +84,20 @@
       @if (hasMusic() && !music.error()) {
         <app-sound-button class="control speaker" [overlay]="true" />
       }
+      <button
+        type="button"
+        class="glass glass-button control zoomer"
+        [class.beside-speaker]="hasMusic() && !music.error()"
+        [attr.aria-label]="pageZoom.zoomed() ? 'Show the whole page' : 'Zoom in'"
+        [title]="pageZoom.zoomed() ? 'Show the whole page (Z)' : 'Zoom in (Z)'"
+        (click)="pageZoom.toggle()"
+      >
+        <i
+          class="bi"
+          [class]="pageZoom.zoomed() ? 'bi-zoom-out' : 'bi-zoom-in'"
+          aria-hidden="true"
+        ></i>
+      </button>
       <button
         type="button"
         class="glass glass-button control closer"
@@ -124,7 +142,7 @@
       [class.stepped]="stepped()"
       [style.--ratio]="ratio()"
       aria-label="Photo or video"
-      (cancel)="$event.preventDefault(); close()"
+      (cancel)="cancel($event)"
       (touchstart)="touchStart($event)"
       (touchend)="touchEnd($event)"
     >
@@ -151,19 +169,35 @@
               playsinline
             ></video>
           } @else {
-            <div class="photo hero">
-              <!-- The thumbnail is there at once; the sharper preview fades in over it. -->
-              @if (media.item.thumbUrl) {
-                <img [src]="media.item.thumbUrl" alt="" />
-              }
-              <img
-                class="preview"
-                [class.loaded]="sharp() === media.item.id"
-                [src]="media.item.previewUrl ?? media.item.thumbUrl"
-                [alt]="media.element.caption ?? 'Photo'"
-                (load)="sharp.set(media.item.id)"
-              />
+            <div class="photo-area" appZoomPan #photoZoom="zoomPan">
+              <div class="photo hero" data-zoom>
+                <!-- The thumbnail is there at once; the sharper preview fades in over it. -->
+                @if (media.item.thumbUrl) {
+                  <img [src]="media.item.thumbUrl" alt="" draggable="false" />
+                }
+                <img
+                  class="preview"
+                  [class.loaded]="sharp() === media.item.id"
+                  [src]="media.item.previewUrl ?? media.item.thumbUrl"
+                  [alt]="media.element.caption ?? 'Photo'"
+                  draggable="false"
+                  (load)="sharp.set(media.item.id)"
+                />
+              </div>
             </div>
+            <button
+              type="button"
+              class="glass glass-button control zoomer"
+              [attr.aria-label]="photoZoom.zoomed() ? 'Show the whole photo' : 'Zoom in'"
+              [title]="photoZoom.zoomed() ? 'Show the whole photo (Z)' : 'Zoom in (Z)'"
+              (click)="photoZoom.toggle()"
+            >
+              <i
+                class="bi"
+                [class]="photoZoom.zoomed() ? 'bi-zoom-out' : 'bi-zoom-in'"
+                aria-hidden="true"
+              ></i>
+            </button>
           }
           @if (media.item.type === 'VIDEO') {
             <p class="glass info" role="status">

@@ -71,6 +71,11 @@
               <span class="d-lg-none ms-2">Theme</span>
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
+              @if (themes.overridden()) {
+                <li class="theme-note px-3 py-1 small text-body-secondary">
+                  This album brings its own look. Choose here to see yours instead.
+                </li>
+              }
               <li><h6 class="dropdown-header">Colours</h6></li>
               @for (option of paletteOptions; track option.value) {
                 <li>

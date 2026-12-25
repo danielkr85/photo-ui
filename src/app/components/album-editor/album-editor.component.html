@@ -72,7 +72,8 @@
         (pointerdown)="pointerDown($event)"
         (pointermove)="pointerMove($event)"
         (pointerup)="pointerUp($event)"
-        (pointercancel)="pointerCancel()"
+        (pointercancel)="pointerCancel($event)"
+        (dblclick)="doubleClick($event)"
         (keydown)="stageKey($event)"
         (focusin)="focused($event)"
         (dragover)="dragOver($event)"
@@ -98,6 +99,58 @@
             [index]="index - 1"
             [items]="store.items()"
           />
+        } @else if (store.cropping(); as e) {
+          @let picture = ghost(e);
+          <div class="ghosts" aria-hidden="true">
+            <div class="ghost-place" [style]="placement(e)">
+              <img [src]="picture.url" [style]="picture.style" alt="" draggable="false" />
+            </div>
+          </div>
+          <div class="selection cropping" [style]="placement(e)" (wheel)="cropWheel($event)"></div>
+          <div
+            class="crop-bar glass"
+            [class.on-top]="barOnTop(e)"
+            role="group"
+            aria-label="The photo in its frame"
+          >
+            <button
+              type="button"
+              aria-label="Zoom out"
+              title="Zoom out"
+              [disabled]="(e.crop?.zoom ?? 1) <= 1"
+              (click)="store.recrop({ factor: 1 / 1.25 })"
+            >
+              <i class="bi bi-zoom-out" aria-hidden="true"></i>
+            </button>
+            <input
+              type="range"
+              aria-label="Zoom"
+              min="1"
+              [max]="maxZoom"
+              step="0.01"
+              [value]="e.crop?.zoom ?? 1"
+              (input)="zoomTo(+$any($event.target).value)"
+            />
+            <button
+              type="button"
+              aria-label="Zoom in"
+              title="Zoom in"
+              [disabled]="(e.crop?.zoom ?? 1) >= maxZoom"
+              (click)="store.recrop({ factor: 1.25 })"
+            >
+              <i class="bi bi-zoom-in" aria-hidden="true"></i>
+            </button>
+            <button
+              type="button"
+              aria-label="Back to the middle"
+              title="Back to the middle"
+              [disabled]="!e.crop"
+              (click)="store.resetCrop()"
+            >
+              <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="done" (click)="store.setCropping(false)">Done</button>
+          </div>
         } @else if (store.selected(); as e) {
           <div class="selection" data-handle="move" [style]="placement(e)">
             @for (h of handles; track h.name) {
@@ -118,8 +171,9 @@
         }
       </div>
       <p class="small text-body-secondary mt-2 mb-3 d-none d-lg-block">
-        Drag to move, corners to size, edges to crop, the round handle to turn. Keyboard: Tab
-        selects, arrows move, + and − size, comma and full stop turn, Delete removes.
+        Drag to move, corners to size, edges to crop, the round handle to turn. Double-click a photo
+        to move and zoom it inside its frame. Keyboard: Tab selects, arrows move, + and − size,
+        comma and full stop turn, Enter goes inside the frame, Delete removes.
       </p>
 
       <div class="strip mt-3" role="group" aria-label="Pages">
