@@ -114,7 +114,8 @@ the browser holds it back (`waiting`), with the first click or key. Page colours
 A photo's `crop` (`{ x, y, zoom }`, null: centred) is drawn with percentages only (`cropStyle`), so it holds for any frame
 size; `recrop` in `album-geometry.ts` does the moving. A double click, Enter or the inspector's button goes inside the
 frame (`store.cropping`). The photo picker has the library's `timeline-scrubber` (class `inline`); a click there lists from
-that month back by setting `to`, because `/media` and `/media/timeline` cursors differ.
+that month back by setting `to`, because `/media` and `/media/timeline` cursors differ. The magnifier on a photo there opens `album-media-preview`: large, with
+steps through the list and "Add to page"; it shares `shared/lightbox.css` with the album viewer.
 `appZoomPan` zooms the page in full screen and every opened photo (wheel, pinch, double tap, Z, + and −). It writes the
 transform itself, without change detection. Viewers get no originals, so photos are enlarged from the preview.
 

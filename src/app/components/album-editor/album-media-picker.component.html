@@ -47,30 +47,44 @@
     }
     <div class="photos">
       @for (item of items(); track item.id) {
-        <button
-          type="button"
-          [attr.aria-label]="label(item)"
-          [attr.draggable]="!item.locked"
-          (dragstart)="drag($event, item)"
-          (dragend)="store.dragged = null"
-          (click)="choose(item)"
-        >
-          @if (item.thumbUrl) {
-            <img [src]="item.thumbUrl" alt="" loading="lazy" decoding="async" draggable="false" />
-          } @else {
-            <i
-              class="bi fs-4"
-              [class]="item.locked ? 'bi-lock-fill' : 'bi-image'"
-              aria-hidden="true"
-            ></i>
+        <div class="cell" [attr.data-media-id]="item.id">
+          <button
+            type="button"
+            class="choose"
+            [attr.aria-label]="label(item)"
+            [attr.draggable]="!item.locked"
+            (dragstart)="drag($event, item)"
+            (dragend)="store.dragged = null"
+            (click)="choose(item)"
+          >
+            @if (item.thumbUrl) {
+              <img [src]="item.thumbUrl" alt="" loading="lazy" decoding="async" draggable="false" />
+            } @else {
+              <i
+                class="bi fs-4"
+                [class]="item.locked ? 'bi-lock-fill' : 'bi-image'"
+                aria-hidden="true"
+              ></i>
+            }
+            @if (item.type === 'VIDEO') {
+              <i class="bi bi-play-circle-fill badge-mark video" aria-hidden="true"></i>
+            }
+            @if (store.placed().has(item.id)) {
+              <i class="bi bi-check-circle-fill badge-mark" aria-hidden="true"></i>
+            }
+          </button>
+          @if (!item.locked) {
+            <button
+              type="button"
+              class="glass look"
+              title="Look at it large"
+              [attr.aria-label]="'Look at ' + name(item) + ' large'"
+              (click)="preview.open(item.id)"
+            >
+              <i class="bi bi-zoom-in" aria-hidden="true"></i>
+            </button>
           }
-          @if (item.type === 'VIDEO') {
-            <i class="bi bi-play-circle-fill badge-mark video" aria-hidden="true"></i>
-          }
-          @if (store.placed().has(item.id)) {
-            <i class="bi bi-check-circle-fill badge-mark" aria-hidden="true"></i>
-          }
-        </button>
+        </div>
       }
     </div>
     @if (loading()) {
@@ -100,3 +114,4 @@
     />
   }
 </div>
+<app-album-media-preview #preview [items]="items()" (nearEnd)="loadMore()" />

@@ -39,7 +39,7 @@ const IDLE_MS = 2500;
   imports: [AlbumBookComponent, RouterLink, SoundButtonComponent, ZoomPanDirective],
   providers: [AlbumMusicService],
   templateUrl: './album-viewer.component.html',
-  styleUrl: './album-viewer.component.css',
+  styleUrls: ['../../shared/lightbox.css', './album-viewer.component.css'],
 })
 export class AlbumViewerComponent {
   private readonly albumService = inject(AlbumService);

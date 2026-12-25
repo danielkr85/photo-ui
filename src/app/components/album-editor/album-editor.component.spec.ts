@@ -6,9 +6,17 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { environment } from '../../../environments/environment';
 import { Album, MediaElement } from '../../models/album.model';
 import { TimelineMonth } from '../../models/media.model';
-import { album, albumItem, mediaElement, mediaSummary } from '../../testing/api-fixtures';
+import {
+  album,
+  albumItem,
+  mediaDetail,
+  mediaElement,
+  mediaSummary,
+} from '../../testing/api-fixtures';
 import { TimelineScrubberComponent } from '../timeline-scrubber/timeline-scrubber.component';
 import { AlbumEditorComponent } from './album-editor.component';
+import { AlbumMediaPickerComponent } from './album-media-picker.component';
+import { AlbumMediaPreviewComponent } from './album-media-preview.component';
 
 const URL = `${environment.apiUrl}/albums/a1`;
 const LIBRARY = `${environment.apiUrl}/media?size=60&owner=me`;
@@ -262,6 +270,59 @@ describe('AlbumEditorComponent', () => {
     store.dragged = { sticker: 'christmas/tree' };
     component.drop(new MouseEvent('drop', { clientX: 300, clientY: 200 }) as DragEvent);
     expect(store.selected()).toMatchObject({ sticker: 'christmas/tree', x: 510, y: 310 });
+    await vi.advanceTimersByTimeAsync(1300);
+    http.expectOne(URL).flush({ ...one(), version: 5 });
+  });
+
+  it('shows a photo large before adding it, and steps through the list', async () => {
+    const { http, fixture, store, root } = await setup(one());
+    const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
+    const click = (selector: string) => {
+      root.querySelector<HTMLElement>(selector)!.click();
+      fixture.detectChanges();
+    };
+    const flush = (id: string) => {
+      http
+        .expectOne(`${environment.apiUrl}/media/${id}`)
+        .flush(mediaDetail(id, { previewUrl: `https://bucket.example/${id}.webp` }));
+      fixture.detectChanges();
+      return root.querySelector<HTMLImageElement>('dialog .preview')!.src;
+    };
+    const preview = fixture.debugElement.query(By.directive(AlbumMediaPreviewComponent))
+      .componentInstance as AlbumMediaPreviewComponent;
+    const picker = fixture.debugElement.query(By.directive(AlbumMediaPickerComponent))
+      .componentInstance as AlbumMediaPickerComponent;
+    picker.items.set([
+      mediaSummary('m2'),
+      mediaSummary('m3', { sensitive: true, locked: true, thumbUrl: null }),
+      mediaSummary('m4'),
+    ]);
+    fixture.detectChanges();
+    expect(root.querySelectorAll('.look').length).toBe(2); // nothing to see of a locked one
+
+    click('.look');
+    expect(flush('m2')).toBe('https://bucket.example/m2.webp');
+    expect(store.dirty()).toBe(false);
+    expect(root.querySelector('dialog .before')).toBeNull();
+    const dialog = root.querySelector('dialog')!;
+    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+    expect(flush('m4')).toBe('https://bucket.example/m4.webp'); // past the locked one
+    expect(root.querySelector('dialog .after')).toBeNull();
+
+    click('dialog .bar .btn');
+    expect(back).toHaveBeenCalledOnce();
+    preview.popped();
+    fixture.detectChanges();
+    expect(root.querySelector('dialog')).toBeNull();
+    expect(store.selected()).toMatchObject({ mediaId: 'm4' });
+
+    click('.look');
+    flush('m2');
+    click('dialog .closer');
+    preview.popped();
+    expect(store.page()!.elements).toHaveLength(2); // only looked at
+    back.mockRestore();
     await vi.advanceTimersByTimeAsync(1300);
     http.expectOne(URL).flush({ ...one(), version: 5 });
   });

@@ -26,9 +26,15 @@
   gap: 6px;
 }
 
-.photos button {
+.cell {
   position: relative;
   aspect-ratio: 1;
+}
+
+.choose {
+  position: relative;
+  width: 100%;
+  height: 100%;
   padding: 0;
   border: 0;
   overflow: hidden;
@@ -37,8 +43,8 @@
   color: var(--bs-secondary-color);
 }
 
-.photos button:hover,
-.photos button:focus-visible {
+.choose:hover,
+.choose:focus-visible {
   outline: 3px solid var(--bs-primary);
 }
 
@@ -59,4 +65,41 @@
 .badge-mark.video {
   right: auto;
   left: 5px;
+}
+
+/* Shows the photo large. Always there without a mouse, else while the photo is pointed at. */
+.look {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 0.9rem;
+  transition:
+    opacity 0.25s var(--app-ease),
+    scale 0.25s var(--app-ease);
+}
+
+.look:hover {
+  scale: 1.08;
+}
+
+.look:focus-visible {
+  outline: 3px solid #fff;
+}
+
+@media (hover: hover) {
+  .cell:not(:hover, :focus-within) .look {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .look {
+    transition: none;
+  }
 }

@@ -1,7 +1,7 @@
 import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 import { AlbumSiteTheme } from '../models/album.model';
 import { User } from '../models/auth.model';
 import { AuthService } from './auth.service';
@@ -139,12 +139,30 @@ export class ThemeService {
 
   private save(user: User): void {
     this.unsavedFor = user.id;
-    this.saving?.unsubscribe(); // only the latest choice counts
+    if (this.saving && !this.saving.closed) {
+      return; // one at a time, or the server could finish with the older one; the latest follows
+    }
+    const sent = { palette: this.palette(), brightness: this.preference() };
     this.saving = this.userService
-      .setTheme({ palette: this.palette(), brightness: this.preference() })
+      .setTheme(sent)
+      .pipe(
+        finalize(() => {
+          const now = this.auth.user();
+          const newer = this.palette() !== sent.palette || this.preference() !== sent.brightness;
+          if (now && newer && this.unsavedFor === now.id) {
+            this.saving = undefined;
+            this.save(now);
+          }
+        }),
+      )
       .subscribe({
         next: (saved) => {
-          this.unsavedFor = null;
+          if (this.auth.user()?.id !== saved.id) {
+            return; // someone else has signed in meanwhile
+          }
+          if (this.palette() === sent.palette && this.preference() === sent.brightness) {
+            this.unsavedFor = null;
+          }
           this.auth.updateCurrentUser(saved);
         },
         error: () => {}, // it applies on this device, and is sent again when the session renews

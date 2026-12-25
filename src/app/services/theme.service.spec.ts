@@ -91,9 +91,14 @@ describe('ThemeService', () => {
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
     const outdated = expectSave();
 
+    service.setPalette('sunset');
     service.setPalette('meadow');
     expect(shown()).toEqual(['meadow', 'light']);
-    expect(outdated.cancelled).toBe(true);
+    // Not at the same time (nothing else is sent yet): the server could finish with the older one.
+    TestBed.inject(HttpTestingController).verify();
+    outdated.flush({ ...TEST_USER, theme: { palette: 'ocean', brightness: 'auto' } });
+    TestBed.tick();
+    expect(shown()).toEqual(['meadow', 'light']);
     const save = expectSave();
     expect(save.request.method).toBe('PUT');
     expect(save.request.body).toEqual({ palette: 'meadow', brightness: 'auto' });

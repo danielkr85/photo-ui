@@ -1,0 +1,108 @@
+@if (opened(); as o) {
+  <dialog
+    #dialog
+    class="lightbox"
+    [class.stepped]="stepped()"
+    [style.--ratio]="ratio()"
+    aria-label="Preview"
+    (cancel)="cancel($event)"
+    (keydown)="key($event)"
+    (touchstart)="touchStart($event)"
+    (touchend)="touchEnd($event)"
+  >
+    @if (o.locked) {
+      <p class="m-0"><i class="bi bi-lock-fill me-2" aria-hidden="true"></i>Locked again</p>
+    } @else {
+      @for (item of [o]; track item.id) {
+        <div class="photo-area" [appZoomPan]="item.type === 'PHOTO'" #zoom="zoomPan">
+          <div class="photo hero" [class.film]="item.type === 'VIDEO'" data-zoom>
+            <!-- The thumbnail is there at once; the sharper picture or the video covers it when it's here. -->
+            @if (item.thumbUrl) {
+              <img [src]="item.thumbUrl" alt="" draggable="false" />
+            }
+            @if (large()?.detail; as detail) {
+              @if (detail.playbackUrl) {
+                <video
+                  [src]="detail.playbackUrl"
+                  [poster]="detail.previewUrl ?? ''"
+                  controls
+                  autoplay
+                  playsinline
+                ></video>
+              } @else if (detail.previewUrl) {
+                <img
+                  class="preview"
+                  [class.loaded]="sharp() === item.id"
+                  [src]="detail.previewUrl"
+                  [alt]="item.title ?? 'Photo'"
+                  draggable="false"
+                  (load)="sharp.set(item.id)"
+                />
+              }
+            }
+          </div>
+        </div>
+        @if (item.type === 'PHOTO') {
+          <button
+            type="button"
+            class="glass glass-button control zoomer"
+            [attr.aria-label]="zoom.zoomed() ? 'Show the whole photo' : 'Zoom in'"
+            [title]="zoom.zoomed() ? 'Show the whole photo (Z)' : 'Zoom in (Z)'"
+            (click)="zoom.toggle()"
+          >
+            <i
+              class="bi"
+              [class]="zoom.zoomed() ? 'bi-zoom-out' : 'bi-zoom-in'"
+              aria-hidden="true"
+            ></i>
+          </button>
+        }
+      }
+      <div class="glass control bar">
+        <div class="about">
+          @if (o.title) {
+            <div class="text-truncate">{{ o.title }}</div>
+          }
+          <div class="small text-truncate">{{ formatDateTime(o.takenAt) }}</div>
+          @if (store.placed().has(o.id) && !adding()) {
+            <div class="small">
+              <i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>Already in the album
+            </div>
+          }
+          @if (large()?.detail === null) {
+            <div class="small" role="alert">The larger version didn't load.</div>
+          }
+        </div>
+        <button type="button" class="btn btn-primary" autofocus (click)="add()">Add to page</button>
+      </div>
+    }
+    <button
+      type="button"
+      class="glass glass-button control closer"
+      aria-label="Close"
+      (click)="close()"
+    >
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+    @if (previous(); as to) {
+      <button
+        type="button"
+        class="glass glass-button control before"
+        aria-label="Previous"
+        (click)="step(to)"
+      >
+        <i class="bi bi-chevron-left" aria-hidden="true"></i>
+      </button>
+    }
+    @if (next(); as to) {
+      <button
+        type="button"
+        class="glass glass-button control after"
+        aria-label="Next"
+        (click)="step(to)"
+      >
+        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+      </button>
+    }
+  </dialog>
+}

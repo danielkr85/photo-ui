@@ -27,17 +27,18 @@ import {
   TimelineScrubberComponent,
 } from '../timeline-scrubber/timeline-scrubber.component';
 import { AlbumEditorStore } from './album-editor.store';
+import { AlbumMediaPreviewComponent } from './album-media-preview.component';
 
 /** How close to the end of the list (px) the next photos are loaded. */
 const LOAD_AHEAD_PX = 400;
 
 /**
  * Photos and videos from the library to click or drag onto the page. The library's time slider lies beside them: a
- * click goes to a month, dragging marks a period.
+ * click goes to a month, dragging marks a period. The magnifier on a photo shows it large first.
  */
 @Component({
   selector: 'app-album-media-picker',
-  imports: [TimelineScrubberComponent],
+  imports: [AlbumMediaPreviewComponent, TimelineScrubberComponent],
   templateUrl: './album-media-picker.component.html',
   styleUrl: './album-media-picker.component.css',
 })
@@ -171,15 +172,21 @@ export class AlbumMediaPickerComponent {
 
   private scrolled(list: HTMLElement): void {
     this.updateCurrentMonth(list);
+    if (list.scrollHeight - list.scrollTop - list.clientHeight < LOAD_AHEAD_PX) {
+      this.loadMore();
+    }
+  }
+
+  /** What follows the listed items, unless that is coming already or has just failed. */
+  loadMore(): void {
     const cursor = this.nextCursor();
-    const left = list.scrollHeight - list.scrollTop - list.clientHeight;
-    if (cursor && left < LOAD_AHEAD_PX && !this.loading() && !this.error()) {
+    if (cursor && !this.loading() && !this.error()) {
       this.load(cursor);
     }
   }
 
   private updateCurrentMonth(list: HTMLElement): void {
-    const cells = Array.from(list.querySelectorAll<HTMLElement>('.photos button'));
+    const cells = Array.from(list.querySelectorAll<HTMLElement>('.cell'));
     const top = list.getBoundingClientRect().top;
     const first = cells.findIndex((cell) => cell.getBoundingClientRect().bottom > top);
     const item = this.items()[Math.max(0, first)];
@@ -206,10 +213,14 @@ export class AlbumMediaPickerComponent {
   }
 
   label(item: MediaSummary): string {
-    const what = item.type === 'VIDEO' ? 'video' : 'photo';
     return item.locked
-      ? `Sensitive, locked ${what}: unlock`
-      : `Add ${what}${item.title ? ` ${item.title}` : ''}, ${item.takenAt.slice(0, 10)}` +
+      ? `Sensitive, locked ${item.type === 'VIDEO' ? 'video' : 'photo'}: unlock`
+      : `Add ${this.name(item)}` +
           (this.store.placed().has(item.id) ? ', already in the album' : '');
+  }
+
+  name(item: MediaSummary): string {
+    const what = item.type === 'VIDEO' ? 'video' : 'photo';
+    return `${what}${item.title ? ` ${item.title}` : ''}, ${item.takenAt.slice(0, 10)}`;
   }
 }
