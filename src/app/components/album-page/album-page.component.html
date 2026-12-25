@@ -60,16 +60,19 @@
               @if (source(media); as url) {
                 <img [src]="url" alt="" draggable="false" (error)="stale.emit()" />
               }
-              @if (mode() === 'view' && hovered() === e.id && media.clipUrl; as clip) {
-                <video [src]="clip" [muted]="true" autoplay loop playsinline></video>
+              @if (clip(e, media); as url) {
+                <video
+                  [class.started]="started().has(e.id)"
+                  [src]="url"
+                  [muted]="true"
+                  autoplay
+                  loop
+                  playsinline
+                  (playing)="clipStarted(e.id)"
+                ></video>
               }
               @if (media.type === 'VIDEO' && mode() !== 'thumb') {
-                <span class="badge-video"
-                  ><i class="bi bi-play-fill" aria-hidden="true"></i>
-                  @if (media.durationMs) {
-                    {{ formatDuration(media.durationMs) }}
-                  }
-                </span>
+                <app-video-badge [durationMs]="media.durationMs" [hint]="mode() === 'view'" />
               }
             }
           } @else {

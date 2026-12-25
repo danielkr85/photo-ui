@@ -345,7 +345,7 @@ export class AlbumViewerComponent {
   private pictureOf(elementId: string): HTMLElement | null {
     const elements = this.show()?.nativeElement.querySelectorAll<HTMLElement>('[data-element]');
     const element = Array.from(elements ?? []).find((e) => e.dataset['element'] === elementId);
-    return element?.querySelector('img') ?? null;
+    return element?.querySelector<HTMLElement>('.picture') ?? null; // a video's clip lies over its still
   }
 
   private goTo(page: number): void {

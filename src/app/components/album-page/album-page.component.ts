@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input, output, signal } from '@angular/core';
 import { AlbumElement, AlbumItem, AlbumPage } from '../../models/album.model';
 import { fontFamily, stickerLabel, stickerUrl } from '../../shared/album-themes';
-import { formatDuration } from '../../shared/format';
+import { VideoBadgeComponent } from '../video-badge/video-badge.component';
 
 /** Where an element goes, in page units (`--u`, a 1200th of the page's width: see the CSS). */
 export function placement(e: {
@@ -23,12 +23,12 @@ export function placement(e: {
 
 /**
  * Draws one album page as wide as its container, always in the page's proportions. `view`: photos light up under the
- * pointer and can be opened; `edit`: every element can be focused, and carries its id as data-element for the editor;
+ * pointer and can be opened, and videos play their silent clip; `edit`: every element can be focused, and carries its id as data-element for the editor;
  * `thumb`: just a picture, from the small thumbnails.
  */
 @Component({
   selector: 'app-album-page',
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, VideoBadgeComponent],
   templateUrl: './album-page.component.html',
   styleUrls: ['./album-fonts.css', './album-page.component.css'],
 })
@@ -43,10 +43,13 @@ export class AlbumPageComponent {
   readonly stale = output<void>();
 
   readonly hovered = signal<string | null>(null);
+  /** With reduced motion, videos only move while pointed at. */
+  private readonly still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  /** Videos whose clip has begun: until then the still picture shows. */
+  readonly started = signal<ReadonlySet<string>>(new Set());
   readonly placement = placement;
   readonly stickerUrl = stickerUrl;
   readonly fontFamily = fontFamily;
-  readonly formatDuration = formatDuration;
   readonly pattern = computed(() => {
     const pattern = this.page().background.pattern;
     return pattern ? `url(/album/patterns/${pattern}.svg)` : null;
@@ -54,6 +57,15 @@ export class AlbumPageComponent {
 
   item(e: AlbumElement): AlbumItem | null {
     return e.kind === 'MEDIA' ? (this.items().get(e.mediaId) ?? null) : null;
+  }
+
+  clip(e: AlbumElement, item: AlbumItem): string | null {
+    const plays = this.mode() === 'view' && (!this.still || this.hovered() === e.id);
+    return plays ? item.clipUrl : null;
+  }
+
+  clipStarted(id: string): void {
+    this.started.update((ids) => new Set(ids).add(id));
   }
 
   source(item: AlbumItem): string | null {

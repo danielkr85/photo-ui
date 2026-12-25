@@ -151,6 +151,24 @@ describe('AlbumViewerComponent', () => {
     http.verify();
   });
 
+  it('plays the silent clips of videos with the page, and says that there is more', async () => {
+    const { http, root, settle } = await setup();
+    http.expectOne(URL).flush(shared());
+    await settle();
+    expect(root.querySelector('.picture video')).toBeNull();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    await settle();
+    const clip = root.querySelector<HTMLVideoElement>('.picture video')!;
+    expect(clip.src).toBe('https://bucket.example/clip.mp4');
+    expect(clip.muted).toBe(true);
+    expect(clip.classList).not.toContain('started');
+    clip.dispatchEvent(new Event('playing'));
+    await settle();
+    expect(clip.classList).toContain('started');
+    expect(root.querySelector('app-video-badge')!.textContent).toContain('Watch video');
+    http.verify();
+  });
+
   it('hides the controls in full screen while the mouse rests', async () => {
     const { http, component, settle } = await setup();
     http.expectOne(URL).flush(shared());

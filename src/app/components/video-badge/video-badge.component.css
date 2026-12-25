@@ -1,0 +1,86 @@
+/* As wide as the video, to know what fits. */
+:host {
+  display: flex;
+  justify-content: flex-end;
+  container-type: inline-size;
+}
+
+.pill {
+  display: flex;
+  align-items: center;
+  padding: 0.15em 0.6em 0.15em 0.4em;
+  border-radius: 1em;
+  white-space: nowrap;
+}
+
+.more {
+  display: grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-columns 0.5s var(--app-ease),
+    opacity 0.35s var(--app-ease);
+  animation: unfold 6s 1.2s;
+}
+
+.more > span {
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Space that folds away with the words, which padding wouldn't. */
+.more > span::before {
+  content: '\2009';
+}
+
+.more > span::after {
+  content: '\2002';
+}
+
+:host-context(.media:hover) .more,
+:host-context(.media:focus-visible) .more {
+  grid-template-columns: 1fr;
+  opacity: 1;
+  animation: none;
+}
+
+@container (width < 11em) {
+  .more {
+    display: none;
+  }
+}
+
+@container (width < 5em) {
+  .length {
+    display: none;
+  }
+
+  .pill {
+    padding-inline: 0.3em;
+  }
+}
+
+@keyframes unfold {
+  from,
+  to {
+    grid-template-columns: 0fr;
+    opacity: 0;
+    animation-timing-function: var(--app-ease);
+  }
+  12%,
+  85% {
+    grid-template-columns: 1fr;
+    opacity: 1;
+    animation-timing-function: var(--app-ease-in-out);
+  }
+}
+
+/* No unfolding: it just says so. */
+@media (prefers-reduced-motion: reduce) {
+  .more {
+    grid-template-columns: 1fr;
+    opacity: 1;
+    transition: none;
+    animation: none;
+  }
+}
