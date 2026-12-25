@@ -8,7 +8,8 @@
 </div>
 <p class="text-muted small mb-4">
   There's no public sign-up. Add someone here with the email of their Google account (no password
-  needed) or give them a password.
+  needed) or give them a password. For someone who should only look at an album, create a personal
+  link where you share it.
 </p>
 
 @if (error()) {
@@ -24,20 +25,22 @@
       }
       <form [formGroup]="form" (ngSubmit)="save()" novalidate>
         <div class="row g-3">
-          <div class="col-md-6">
-            <label for="userEmail" class="form-label">Email</label>
-            <input
-              type="email"
-              id="userEmail"
-              class="form-control"
-              formControlName="email"
-              autocomplete="off"
-              [class.is-invalid]="form.controls.email.invalid && form.controls.email.touched"
-            />
-            <div class="invalid-feedback">
-              {{ serverError(form.controls.email) ?? 'Enter a valid email address.' }}
+          @if (!editingGuest()) {
+            <div class="col-md-6">
+              <label for="userEmail" class="form-label">Email</label>
+              <input
+                type="email"
+                id="userEmail"
+                class="form-control"
+                formControlName="email"
+                autocomplete="off"
+                [class.is-invalid]="form.controls.email.invalid && form.controls.email.touched"
+              />
+              <div class="invalid-feedback">
+                {{ serverError(form.controls.email) ?? 'Enter a valid email address.' }}
+              </div>
             </div>
-          </div>
+          }
           <div class="col-md-6">
             <label for="displayName" class="form-label">Display name</label>
             <input
@@ -72,32 +75,40 @@
                   {{ role.hint }}
                 }
               }
-            </div>
-          </div>
-          <div class="col-md-6">
-            <label for="password" class="form-label">
-              {{ mode().kind === 'create' ? 'Password' : 'Reset password' }}
-              <span class="text-muted fw-normal">(optional)</span>
-            </label>
-            <input
-              type="password"
-              id="password"
-              class="form-control"
-              formControlName="password"
-              autocomplete="new-password"
-              [class.is-invalid]="form.controls.password.invalid && form.controls.password.touched"
-            />
-            <div class="invalid-feedback">
-              {{ serverError(form.controls.password) ?? 'Use 12 to 72 characters.' }}
-            </div>
-            <div class="form-text">
-              @if (mode().kind === 'create') {
-                Leave blank for someone who'll only sign in with Google.
-              } @else {
-                Leave blank to keep it. Resetting it signs them out everywhere.
+              @if (editingGuest()) {
+                They sign in with a personal link. For more, add them as a new user with their
+                email.
               }
             </div>
           </div>
+          @if (!editingGuest()) {
+            <div class="col-md-6">
+              <label for="password" class="form-label">
+                {{ mode().kind === 'create' ? 'Password' : 'Reset password' }}
+                <span class="text-muted fw-normal">(optional)</span>
+              </label>
+              <input
+                type="password"
+                id="password"
+                class="form-control"
+                formControlName="password"
+                autocomplete="new-password"
+                [class.is-invalid]="
+                  form.controls.password.invalid && form.controls.password.touched
+                "
+              />
+              <div class="invalid-feedback">
+                {{ serverError(form.controls.password) ?? 'Use 12 to 72 characters.' }}
+              </div>
+              <div class="form-text">
+                @if (mode().kind === 'create') {
+                  Leave blank for someone who'll only sign in with Google.
+                } @else {
+                  Leave blank to keep it. Resetting it signs them out everywhere.
+                }
+              </div>
+            </div>
+          }
           @if (mode().kind === 'edit') {
             <div class="col-12">
               <div class="form-check form-switch">
@@ -163,12 +174,21 @@
             </td>
             <td>{{ roleLabel(user.role) }}</td>
             <td class="small">
+              @if (user.linkExpiresAt; as until) {
+                <span
+                  class="badge bg-body-tertiary text-body border me-1"
+                  [title]="'Works until ' + (until | date: 'mediumDate')"
+                  >Personal link</span
+                >
+              } @else if (!user.email) {
+                <span class="text-muted">No link. Make one where you share an album</span>
+              }
               @if (user.passwordLogin) {
                 <span class="badge bg-body-tertiary text-body border me-1">Password</span>
               }
               @if (user.googleLinked) {
                 <span class="badge bg-body-tertiary text-body border">Google</span>
-              } @else if (!user.passwordLogin) {
+              } @else if (!user.passwordLogin && user.email) {
                 <span class="text-muted">Google, not signed in yet</span>
               }
             </td>

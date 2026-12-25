@@ -1,17 +1,21 @@
 import { Component, computed, inject, linkedSignal, output, signal } from '@angular/core';
-import { AlbumSharing } from '../../models/album.model';
+import { Album, AlbumSharing } from '../../models/album.model';
 import { apiErrorMessage } from '../../models/api-error.model';
 import { AlbumService } from '../../services/album.service';
+import { AuthService } from '../../services/auth.service';
 import { AlbumEditorStore } from './album-editor.store';
+import { AlbumLinksComponent } from './album-links.component';
 
 /** Who sees the album, and deleting it. */
 @Component({
   selector: 'app-album-sharing',
+  imports: [AlbumLinksComponent],
   templateUrl: './album-sharing.component.html',
 })
 export class AlbumSharingComponent {
   private readonly albumService = inject(AlbumService);
   readonly store = inject(AlbumEditorStore);
+  readonly auth = inject(AuthService);
   readonly deleted = output<void>();
 
   readonly options = signal<AlbumSharing | null>(null);
@@ -51,6 +55,19 @@ export class AlbumSharingComponent {
       }
       return next;
     });
+  }
+
+  /** Someone new came with a personal link: their access is saved already, other ticks may not be yet. */
+  guestAdded({ album, userId }: { album: Album; userId: number }): void {
+    const groupIds = this.groupIds();
+    const userIds = new Set(this.userIds()).add(userId);
+    this.store.updateFacts(album);
+    this.groupIds.set(groupIds);
+    this.userIds.set(userIds);
+    const guest = album.sharing!.users.find((u) => u.id === userId)!;
+    this.options.update(
+      (o) => o && { ...o, users: [...o.users, guest].sort((a, b) => a.name.localeCompare(b.name)) },
+    );
   }
 
   save(): void {

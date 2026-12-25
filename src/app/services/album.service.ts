@@ -5,6 +5,7 @@ import { environment } from '../../environments/environment';
 import {
   Album,
   AlbumCreateRequest,
+  AlbumGuest,
   AlbumSharing,
   AlbumSharingRequest,
   AlbumSummary,
@@ -56,6 +57,13 @@ export class AlbumService {
   /** Owner or admin; replaces who sees the album. */
   setSharing(id: string, request: AlbumSharingRequest): Observable<Album> {
     return this.http.put<Album>(`${this.baseUrl}/${id}/sharing`, request);
+  }
+
+  /** ADMIN only: shares the album with someone new, who gets an albums-only account and a personal link. */
+  addGuest(id: string, displayName: string): Observable<AlbumGuest> {
+    return this.http.post<AlbumGuest>(`${environment.apiUrl}/admin/albums/${id}/guests`, {
+      displayName,
+    });
   }
 
   deleteSong(id: string, songId: string): Observable<Album> {

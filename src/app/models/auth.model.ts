@@ -12,13 +12,16 @@ export interface UserTheme {
 
 export interface User {
   id: number;
-  email: string;
+  /** Null for people who only use a personal link. */
+  email: string | null;
   displayName: string;
   role: UserRole;
   enabled: boolean;
   /** Whether the user can sign in with a password (false for Google-only users). */
   passwordLogin: boolean;
   googleLinked: boolean;
+  /** Until when the user's personal sign-in link works; null without one. */
+  linkExpiresAt: string | null;
   /** Whether the user has chosen a PIN for sensitive items. */
   pinSet: boolean;
   /** Null until they choose one. */
@@ -37,7 +40,12 @@ export interface GoogleLoginRequest {
   idToken: string;
 }
 
-/** Returned by /auth/login, /auth/google and /auth/refresh. */
+export interface LinkLoginRequest {
+  /** The secret at the end of a personal link. */
+  token: string;
+}
+
+/** Returned by /auth/login, /auth/google, /auth/link and /auth/refresh. */
 export interface AccessTokenResponse {
   accessToken: string;
   tokenType: 'Bearer';

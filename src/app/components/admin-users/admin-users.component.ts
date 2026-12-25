@@ -54,6 +54,12 @@ export class AdminUsersComponent implements OnInit {
     return m.kind === 'edit' && m.user.id === this.myId();
   });
 
+  /** Someone who only has a personal link. */
+  readonly editingGuest = computed(() => {
+    const m = this.mode();
+    return m.kind === 'edit' && !m.user.email;
+  });
+
   readonly form = inject(FormBuilder).nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
     displayName: ['', [Validators.required, Validators.maxLength(255)]],
@@ -88,7 +94,7 @@ export class AdminUsersComponent implements OnInit {
 
   openEdit(user: User): void {
     this.form.reset({
-      email: user.email,
+      email: user.email ?? '',
       displayName: user.displayName,
       role: user.role,
       enabled: user.enabled,
@@ -96,6 +102,11 @@ export class AdminUsersComponent implements OnInit {
     });
     this.form.enable();
     this.form.controls.email.disable(); // the email can't be changed
+    if (!user.email) {
+      // Only a personal link: it opens nothing but albums, and there's nothing to use a password with.
+      this.form.controls.role.disable();
+      this.form.controls.password.disable();
+    }
     if (user.id === this.myId()) {
       this.form.controls.role.disable();
       this.form.controls.enabled.disable();
@@ -154,7 +165,7 @@ export class AdminUsersComponent implements OnInit {
   remove(user: User): void {
     if (
       !confirm(
-        `Delete ${user.displayName} (${user.email})? They won't be able to sign in any more.`,
+        `Delete ${user.displayName}${user.email ? ` (${user.email})` : ''}? They won't be able to sign in any more.`,
       )
     ) {
       return;

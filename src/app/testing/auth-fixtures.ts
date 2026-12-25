@@ -8,6 +8,7 @@ export const TEST_USER: User = {
   enabled: true,
   passwordLogin: true,
   googleLinked: false,
+  linkExpiresAt: null,
   pinSet: false,
   theme: null,
   createdAt: '2026-11-09T14:32:58',

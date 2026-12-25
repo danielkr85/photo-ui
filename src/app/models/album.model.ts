@@ -1,3 +1,4 @@
+import { SignInLink } from './user.model';
 import { MediaType } from './media.model';
 
 /** Pages are this many units wide and high; positions and sizes on them are in these units. */
@@ -202,6 +203,12 @@ export interface AlbumUpdateRequest extends AlbumContent {
 export interface AlbumSharingRequest {
   groupIds: number[];
   userIds: number[];
+}
+
+/** Someone new the album is shared with, who signs in with the link. */
+export interface AlbumGuest {
+  album: Album;
+  link: SignInLink;
 }
 
 /** Where to send a song's bytes, like UploadStart. */

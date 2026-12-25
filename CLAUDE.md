@@ -50,7 +50,8 @@ src/app/
 │                        albums (list + start), album-page (draws a page: view, edit, thumb), album-book (turns
 │                        between pages with their transitions), album-viewer, sound-button (its speaker), video-badge,
 │                        album-effect (moving backgrounds),
-│                        album-editor (canvas, its panels, and AlbumEditorStore), color-picker
+│                        album-editor (canvas, its panels, and AlbumEditorStore), color-picker,
+│                        open-link (where personal links lead)
 ├── services/            all HTTP calls; one service per backend resource (AdminUserService in user.service.ts,
 │                        AdminGroupService in group.service.ts, TagService + AdminTagService in tag.service.ts,
 │                        MediaService + AdminMediaService in media.service.ts, AlbumService, UploadService, AdminJobService in
@@ -71,7 +72,7 @@ src/app/
 │                        zoom-pan.directive.ts (zooming into a photo or page)
 └── testing/             fixtures for specs (auth-fixtures.ts, api-fixtures.ts)
 ```
-Routes (`app.routes.ts`) are lazy `loadComponent`s. Everything except `/login` sits under the `authGuard` parent;
+Routes (`app.routes.ts`) are lazy `loadComponent`s. Everything except `/login` and `/open/:albumId` sits under the `authGuard` parent;
 admin pages (`/admin/users`, `/admin/groups`, `/admin/tags`, `/admin/scans`, `/admin/scans/:id`, `/admin/jobs`,
 `/admin/similar`, `/admin/usage`) also need `adminGuard`. `/upload` is the upload page, `/trash` the trash; `/albums`,
 `/albums/:id` and `/albums/:id/edit` the albums.
@@ -163,6 +164,9 @@ transform itself, without change detection. Viewers get no originals, so photos 
 ### Sharing model (mirror the backend; the server enforces it anyway)
 - A user sees: their own items, everything if ADMIN, and items carrying a tag granted to one of their groups.
 - Roles: ALBUM_VIEWER (only albums, no PIN: `auth.albumsOnly()`), USER (library, PIN, makes and shares albums), ADMIN.
+- **Personal links** (`album-links` in the editor's share panel, admins only): `/open/<album>#<secret>` signs an albums-only
+  person in and goes on to the album. The secret stays after the `#` (never sent with a request for the page) and leaves the
+  history. People with a library keep their own account when they open one. Link-only people have no `email`.
 - Only an item's owner edits its tags and metadata. Hide or disable those controls for everyone else.
 - The owner and admins delete (`canTrash`). Deleting moves to the trash: it asks for confirmation in place (no
   `confirm()` dialogs) and still offers Undo.

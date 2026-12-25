@@ -107,6 +107,12 @@ export const routes: Routes = [
     canActivate: [guestGuard],
     loadComponent: () => import('./components/login/login.component').then((m) => m.LoginComponent),
   },
+  // Personal links. No guard: they are what signs people in.
+  {
+    path: 'open/:albumId',
+    loadComponent: () =>
+      import('./components/open-link/open-link.component').then((m) => m.OpenLinkComponent),
+  },
   {
     path: '',
     canActivateChild: [authGuard],

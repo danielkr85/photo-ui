@@ -1,0 +1,15 @@
+<div class="text-center opening mx-auto">
+  <span class="icon-bubble mb-3" aria-hidden="true"
+    ><i class="bi" [class]="error() ? 'bi-link-45deg' : 'bi-images'"></i
+  ></span>
+  @if (error(); as message) {
+    <p role="alert">{{ message }}</p>
+    @if (retry()) {
+      <button type="button" class="btn btn-primary" (click)="open()">Try again</button>
+    } @else {
+      <a class="small" routerLink="/login">Sign in with an account</a>
+    }
+  } @else {
+    <p class="text-body-secondary" role="status">Opening the album…</p>
+  }
+</div>

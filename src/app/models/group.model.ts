@@ -1,7 +1,8 @@
 /** A member as embedded in a group (see photo-service GroupMemberResponseDto). */
 export interface GroupMember {
   id: number;
-  email: string;
+  /** Null for people who only use a personal link. */
+  email: string | null;
   displayName: string;
 }
 

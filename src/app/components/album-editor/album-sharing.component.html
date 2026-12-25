@@ -67,6 +67,11 @@
   </div>
 }
 
+@if (auth.isAdmin()) {
+  <hr />
+  <app-album-links (added)="guestAdded($event)" />
+}
+
 <hr />
 @if (confirming()) {
   <p class="small mb-2">

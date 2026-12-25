@@ -1,0 +1,137 @@
+<h3 class="h6">Create a link for someone</h3>
+<p class="form-text mt-0">
+  They open the album without a password or Google account, and see only albums shared with them.
+  Anyone who gets the link can use it, so send it just to them.
+</p>
+@if (error()) {
+  <div class="alert alert-danger py-2" role="alert">{{ error() }}</div>
+}
+<form [formGroup]="form" (ngSubmit)="add()" novalidate class="mb-3">
+  <label for="guestName" class="form-label small fw-bold mb-1">Their name</label>
+  <div class="input-group input-group-sm has-validation">
+    <input
+      type="text"
+      id="guestName"
+      class="form-control"
+      formControlName="displayName"
+      placeholder="e.g. Grandma"
+      autocomplete="off"
+      [class.is-invalid]="form.controls.displayName.invalid && form.controls.displayName.touched"
+    />
+    <button type="submit" class="btn btn-primary" [disabled]="busy()">
+      @if (busy()) {
+        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+      }
+      Create link
+    </button>
+    <div class="invalid-feedback">
+      {{ serverError(form.controls.displayName) ?? 'Enter a name of at most 100 characters.' }}
+    </div>
+  </div>
+</form>
+
+@if (made(); as link) {
+  <div class="border rounded p-2 mb-3 bg-body-tertiary">
+    <label for="madeLink" class="form-label small fw-bold mb-1">Link for {{ link.name }}</label>
+    <input
+      #address
+      type="text"
+      id="madeLink"
+      class="form-control form-control-sm mb-2"
+      readonly
+      [value]="link.address"
+      (focus)="address.select()"
+    />
+    <button type="button" class="btn btn-primary btn-sm me-2" (click)="copy(address)">
+      <i class="bi me-1" [class]="copied() ? 'bi-check2' : 'bi-copy'" aria-hidden="true"></i
+      ><span aria-live="polite">{{ copied() ? 'Copied' : 'Copy link' }}</span>
+    </button>
+    @if (canShare) {
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="share(link.address)">
+        <i class="bi bi-share me-1" aria-hidden="true"></i>Send
+      </button>
+    }
+    <p class="form-text mb-0">
+      Copy it now, it isn't shown again. It works on all their devices until
+      {{ link.expiresAt | date: 'mediumDate' }}. To try it yourself, use a private window.
+    </p>
+  </div>
+}
+
+@if (people().length) {
+  <ul class="list-unstyled small">
+    @for (person of people(); track person.id) {
+      <li class="d-flex flex-wrap align-items-center gap-2 py-1 border-top">
+        <span class="w-100 text-break"
+          >{{ person.displayName }}
+          <span class="d-block text-body-secondary">
+            @if (person.linkExpiresAt; as until) {
+              Link until {{ until | date: 'mediumDate' }}
+            } @else {
+              No link
+            }
+          </span>
+        </span>
+        @if (confirming()?.id === person.id) {
+          @if (confirming()?.what === 'replace') {
+            <span class="w-100">
+              Their current link stops working, on every device. They need the new one to come back.
+            </span>
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              [disabled]="busy()"
+              (click)="newLink(person)"
+            >
+              Replace link
+            </button>
+          } @else {
+            <span class="w-100">The link stops working, and signs them out on every device.</span>
+            <button
+              type="button"
+              class="btn btn-danger btn-sm"
+              [disabled]="busy()"
+              (click)="cancelLink(person)"
+            >
+              Cancel link
+            </button>
+          }
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            (click)="confirming.set(null)"
+          >
+            Keep it
+          </button>
+        } @else if (person.linkExpiresAt) {
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            [attr.aria-label]="'New link for ' + person.displayName"
+            (click)="confirming.set({ id: person.id, what: 'replace' })"
+          >
+            New link
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline-danger btn-sm"
+            [attr.aria-label]="'Cancel the link of ' + person.displayName"
+            (click)="confirming.set({ id: person.id, what: 'cancel' })"
+          >
+            Cancel link
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            [attr.aria-label]="'Create a link for ' + person.displayName"
+            [disabled]="busy()"
+            (click)="newLink(person)"
+          >
+            Create link
+          </button>
+        }
+      </li>
+    }
+  </ul>
+}

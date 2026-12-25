@@ -13,7 +13,7 @@ import {
   tap,
 } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { AccessTokenResponse, LoginRequest, User } from '../models/auth.model';
+import { AccessTokenResponse, LinkLoginRequest, LoginRequest, User } from '../models/auth.model';
 
 /** Why the user was sent to the login page; shown there. */
 export type SignOutReason = 'password-changed';
@@ -59,6 +59,18 @@ export class AuthService {
   loginWithGoogle(idToken: string): Observable<User> {
     return this.http
       .post<AccessTokenResponse>(`${this.authUrl}/google`, { idToken }, { withCredentials: true })
+      .pipe(
+        tap((tokens) => this.session.set(tokens)),
+        map((tokens) => tokens.user),
+      );
+  }
+
+  /** Signs in with a personal link. 401 if it was cancelled, replaced or has expired. */
+  loginWithLink(token: string): Observable<User> {
+    return this.http
+      .post<AccessTokenResponse>(`${this.authUrl}/link`, { token } satisfies LinkLoginRequest, {
+        withCredentials: true,
+      })
       .pipe(
         tap((tokens) => this.session.set(tokens)),
         map((tokens) => tokens.user),

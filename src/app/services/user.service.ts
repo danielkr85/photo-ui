@@ -5,6 +5,7 @@ import { environment } from '../../environments/environment';
 import {
   ChangePasswordRequest,
   CreateUserRequest,
+  SignInLink,
   UpdateUserRequest,
   User,
   UserTheme,
@@ -56,6 +57,16 @@ export class AdminUserService {
   /** An admin can't demote or disable themselves (400). */
   updateUser(id: number, request: UpdateUserRequest): Observable<User> {
     return this.http.put<User>(`${this.baseUrl}/${id}`, request);
+  }
+
+  /** For albums-only users (else 400). Replaces an earlier link, and signs out whoever used that. */
+  createLink(id: number): Observable<SignInLink> {
+    return this.http.post<SignInLink>(`${this.baseUrl}/${id}/link`, null);
+  }
+
+  /** Signs out whoever used the link. */
+  cancelLink(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${id}/link`);
   }
 
   /** 409 while the user still owns media; 400 for yourself. */

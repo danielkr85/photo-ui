@@ -16,6 +16,7 @@ export function user(id: number, displayName: string, overrides: Partial<User> =
     enabled: true,
     passwordLogin: false,
     googleLinked: true,
+    linkExpiresAt: null,
     pinSet: false,
     theme: null,
     createdAt: STAMP,
