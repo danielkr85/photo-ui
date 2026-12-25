@@ -41,7 +41,10 @@ export class AdminScanComponent implements OnInit {
 
   readonly formatBytes = formatBytes;
   readonly formatDateTime = formatDateTime;
-  readonly classifications = SCAN_CLASSIFICATIONS;
+  /** One tab each; Google's trash only when there is something in it. */
+  readonly classifications = computed(() =>
+    SCAN_CLASSIFICATIONS.filter((c) => c !== 'TRASHED' || this.scan()?.classifications.TRASHED),
+  );
   readonly labels = CLASSIFICATION_LABELS;
   readonly dateSources = DATE_SOURCE_LABELS;
 

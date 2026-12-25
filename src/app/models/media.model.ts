@@ -9,7 +9,7 @@ export type MediaStatus = 'UPLOADING' | 'IMPORTING' | 'PROCESSING' | 'READY' | '
 
 /** Statuses that change on their own (the library polls items in these). */
 export const PENDING_STATUSES: readonly MediaStatus[] = ['UPLOADING', 'IMPORTING', 'PROCESSING'];
-export type TakenAtSource = 'EXIF' | 'FILE_MTIME' | 'FOLDER' | 'UPLOAD' | 'MANUAL';
+export type TakenAtSource = 'EXIF' | 'FILE_MTIME' | 'FOLDER' | 'TAKEOUT' | 'UPLOAD' | 'MANUAL';
 
 /**
  * A library grid cell (photo-service MediaSummaryDto). `thumbUrl` is a presigned S3 URL (null until processed):

@@ -254,7 +254,7 @@
         All <span class="text-muted small">{{ s.filesProcessed }}</span>
       </button>
     </li>
-    @for (c of classifications; track c) {
+    @for (c of classifications(); track c) {
       <li class="nav-item">
         <button
           type="button"
@@ -334,9 +334,25 @@
                   @if (item.takenAt && item.takenAtSource) {
                     <div
                       class="text-muted"
-                      title="Used as the capture date if the photo or video has none of its own"
+                      [title]="
+                        item.takenAtSource === 'TAKEOUT'
+                          ? 'Used if the photo or video has no date of its own, or one more than a day off'
+                          : 'Used as the capture date if the photo or video has none of its own'
+                      "
                     >
                       {{ formatDateTime(item.takenAt) }} · {{ dateSources[item.takenAtSource] }}
+                      @if (item.latitude !== null) {
+                        · <i class="bi bi-geo-alt" aria-hidden="true"></i> with location
+                      }
+                    </div>
+                  }
+                  @if (item.description) {
+                    <div class="text-muted">“{{ item.description }}”</div>
+                  }
+                  @if (item.sensitive) {
+                    <div class="text-muted">
+                      <i class="bi bi-lock" aria-hidden="true"></i> From the Locked Folder: becomes
+                      a sensitive item
                     </div>
                   }
                 </td>
@@ -347,7 +363,9 @@
                     [class.text-bg-primary]="item.classification === 'NEW'"
                     [class.text-bg-success]="item.classification === 'IN_LIBRARY'"
                     [class.text-bg-warning]="item.classification === 'DUPLICATE_IN_SCAN'"
-                    [class.text-bg-secondary]="item.classification === 'UNSUPPORTED'"
+                    [class.text-bg-secondary]="
+                      item.classification === 'UNSUPPORTED' || item.classification === 'TRASHED'
+                    "
                     [class.text-bg-danger]="item.classification === 'ERROR'"
                     >{{
                       labels[item.classification] === 'Errors'

@@ -52,6 +52,25 @@
           />
           <label class="form-check-label" for="sourceS3">An S3 bucket</label>
         </div>
+        <details class="small mt-2">
+          <summary>Moving from Google Photos?</summary>
+          <ol class="mt-2 mb-2 ps-3">
+            <li>
+              Go to
+              <a href="https://takeout.google.com" target="_blank" rel="noopener">Google Takeout</a
+              >, deselect everything, select only Google Photos and create the export.
+            </li>
+            <li>
+              Download all parts and unpack every one of them. They may go into one folder or into
+              folders beside each other.
+            </li>
+            <li>Scan the folder that has all the parts in it, not one part at a time.</li>
+          </ol>
+          <p class="mb-0 text-muted">
+            Dates, places and descriptions come from Google's files where a photo has none of its
+            own. What was in Google's trash is listed but not imported.
+          </p>
+        </details>
       </fieldset>
 
       @switch (source()) {

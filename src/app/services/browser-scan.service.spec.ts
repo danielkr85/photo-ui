@@ -83,6 +83,32 @@ describe('BrowserScanService', () => {
     expect([...service.filesFor(7)!.keys()]).toEqual(['a.jpg', 'notes.txt']);
   });
 
+  it('sends the JSON files of a Google Takeout first and leaves them out of the items', async () => {
+    const files = pickedFolder([
+      picked('P/a.jpg'),
+      picked('P/a.jpg.supplemental-metadata.json', '{"photoTakenTime":{}}'),
+      picked('P/metadata.json', '{}'),
+    ]).files;
+    const done = service.run(7, files);
+    const sidecars = await vi.waitFor(() => http.expectOne(`${API}/admin/scans/7/sidecars`));
+    expect(sidecars.request.body).toEqual({
+      files: [
+        { path: 'a.jpg.supplemental-metadata.json', content: '{"photoTakenTime":{}}' },
+        { path: 'metadata.json', content: '{}' },
+      ],
+    });
+    sidecars.flush({ accepted: ['a.jpg.supplemental-metadata.json'] });
+    const batch = await vi.waitFor(() => http.expectOne(`${API}/admin/scans/7/items`));
+    expect(batch.request.body.items.map((i: { path: string }) => i.path)).toEqual([
+      'a.jpg',
+      'metadata.json',
+    ]);
+    batch.flush(scan(7, { source: 'BROWSER', status: 'RUNNING' }));
+    (await vi.waitFor(() => http.expectOne(`${API}/admin/scans/7/finish`))).flush(scan(7));
+    await done;
+    expect(service.progress()).toMatchObject({ state: 'done', total: 3, done: 3 });
+  });
+
   it('cancels the scan on the server when sending fails', async () => {
     const done = service.run(8, pickedFolder([picked('P/a.jpg')]).files);
     (await vi.waitFor(() => http.expectOne(`${API}/admin/scans/8/items`))).flush(

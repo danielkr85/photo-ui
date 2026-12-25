@@ -11,6 +11,7 @@ import {
   ScanItemInput,
   ScanItemPage,
   ScanRequest,
+  ScanSidecarInput,
 } from '../models/scan.model';
 import { UploadStart } from '../models/upload.model';
 
@@ -40,6 +41,14 @@ export class AdminScanService {
     return this.http.get<ImportFolder>(`${this.baseUrl}/folders`, {
       params: new HttpParams().set('path', path),
     });
+  }
+
+  /**
+   * Browser scans: JSON files, before any items. Returns the paths of those that describe photos of a Google
+   * Takeout; the others are items like any file.
+   */
+  addSidecars(id: number, files: ScanSidecarInput[]): Observable<{ accepted: string[] }> {
+    return this.http.post<{ accepted: string[] }>(`${this.baseUrl}/${id}/sidecars`, { files });
   }
 
   /** Browser scans: a batch of up to 1000 found files. 400 once the scan has finished. */

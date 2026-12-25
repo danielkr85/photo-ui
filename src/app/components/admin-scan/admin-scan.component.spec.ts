@@ -66,9 +66,30 @@ describe('AdminScanComponent', () => {
   it('shows the report with duplicates and import state', async () => {
     const { el, component } = await load(scan(3), items);
     expect(el.textContent).toContain('Same as 2019/sunset.jpg');
+    expect(el.textContent).not.toContain('trash');
     expect(el.textContent).toContain('Imported');
     // Only NEW items not yet imported can be selected.
     expect(component.importable().map((i) => i.id)).toEqual([1]);
+  });
+
+  it('shows what a Google Takeout says about a file', async () => {
+    const { el } = await load(
+      scan(3, { classifications: { ...scan(3).classifications, TRASHED: 1 } }),
+      [
+        scanItem(1, 'a.jpg', {
+          takenAt: '2015-07-04T12:00:00Z',
+          takenAtSource: 'TAKEOUT',
+          latitude: 52.1,
+          longitude: 4.3,
+          description: 'At the lake',
+        }),
+        scanItem(2, 'b.jpg', { classification: 'TRASHED' }),
+      ],
+    );
+    expect(el.textContent).toContain('date in Google Photos');
+    expect(el.textContent).toContain('with location');
+    expect(el.textContent).toContain('At the lake');
+    expect(el.querySelector('[role=tablist]')!.textContent).toContain("In Google's trash");
   });
 
   it('shows the file a running scan is reading and counts it in the bar', async () => {

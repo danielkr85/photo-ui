@@ -2,7 +2,12 @@ import { effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { apiErrorMessage } from '../models/api-error.model';
-import { ScanItemInput } from '../models/scan.model';
+import {
+  ScanItemInput,
+  ScanSidecarInput,
+  SIDECAR_BATCH_SIZE,
+  SIDECAR_MAX_LENGTH,
+} from '../models/scan.model';
 import { isAcceptedFile } from '../models/upload.model';
 import { sha256File } from '../shared/hash';
 import { AuthService } from './auth.service';
@@ -15,7 +20,7 @@ export interface BrowserScanProgress {
   state: BrowserScanState;
   /** Files to look at (hidden files and NAS thumbnail folders excluded). */
   total: number;
-  /** Files hashed (or skipped as unsupported) so far. */
+  /** Files read (or skipped as unsupported) so far. */
   done: number;
   error: string | null;
 }
@@ -30,7 +35,8 @@ export interface PickedFile {
 }
 
 /**
- * Admin browser scans: hashes the files of a folder picked on this computer and sends them to the scan in batches.
+ * Admin browser scans: hashes the files of a folder picked on this computer and sends them to the scan in batches,
+ * after the JSON files a Google Takeout keeps beside its photos.
  * Root-provided so a scan keeps going while the admin looks at other pages. The picked files stay in memory for
  * this tab so NEW ones can be uploaded afterwards; after a reload the folder must be picked again. Cleared on
  * sign-out.
@@ -80,9 +86,13 @@ export class BrowserScanService {
     this.progress.set({ scanId, state: 'hashing', total: picked.length, done: 0, error: null });
     let batch: ScanItemInput[] = [];
     try {
+      const sidecars = await this.sendSidecars(scanId, picked);
       for (const { path, file } of picked) {
         if (this.cancelled) {
           return;
+        }
+        if (sidecars.has(path)) {
+          continue;
         }
         batch.push(await this.describe(path, file));
         this.progress.update((p) => (p ? { ...p, done: p.done + 1 } : p));
@@ -124,6 +134,29 @@ export class BrowserScanService {
   cancel(): void {
     this.cancelled = true;
     this.progress.update((p) => (p && p.state === 'hashing' ? { ...p, state: 'cancelled' } : p));
+  }
+
+  /** The JSON files that describe photos of a Google Takeout; the server knows which those are. */
+  private async sendSidecars(scanId: number, picked: PickedFile[]): Promise<Set<string>> {
+    const json = picked.filter(
+      ({ path, file }) => /\.json$/i.test(path) && file.size <= SIDECAR_MAX_LENGTH,
+    );
+    const accepted = new Set<string>();
+    for (let i = 0; i < json.length && !this.cancelled; i += SIDECAR_BATCH_SIZE) {
+      const files = await Promise.all(
+        json.slice(i, i + SIDECAR_BATCH_SIZE).map(async ({ path, file }) => ({
+          path,
+          content: await file.text().catch(() => null), // listed as an item, like other files
+        })),
+      );
+      const readable = files.filter((f): f is ScanSidecarInput => f.content !== null);
+      if (readable.length && !this.cancelled) {
+        const answer = await firstValueFrom(this.scans.addSidecars(scanId, readable));
+        answer.accepted.forEach((path) => accepted.add(path));
+        this.progress.update((p) => (p ? { ...p, done: accepted.size } : p));
+      }
+    }
+    return accepted;
   }
 
   private async describe(path: string, file: File): Promise<ScanItemInput> {

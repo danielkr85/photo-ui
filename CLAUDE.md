@@ -57,7 +57,7 @@ src/app/
 │                        UploadQueueService (root-scoped upload queue: hash → start → parts to S3 → complete;
 │                        also uploads browser-scan items via the scan; cleared on sign-out) and
 │                        SensitiveService (the PIN lock: unlock token, prompt, auto-lock) and
-│                        BrowserScanService (hashes a picked folder for a BROWSER scan, keeps its files for
+│                        BrowserScanService (sends the JSON files of a Google Takeout, then hashes a picked folder for a BROWSER scan, keeps its files for
 │                        importing in this tab; cleared on sign-out)
 ├── models/              TS types mirroring backend DTOs, plus small pure helpers (apiErrorMessage)
 ├── interceptors/        auth.interceptor.ts (bearer token, refresh-and-retry, credentials on /auth)
