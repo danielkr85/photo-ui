@@ -73,7 +73,10 @@ describe('LibraryComponent', () => {
 
   afterEach(() => {
     // Every new list also loads the timeline (for the scrubber); tests that don't look at it answer it here.
-    http?.match((r) => r.url === `${API}/media/timeline`).forEach((r) => r.flush([]));
+    http
+      ?.match((r) => r.url === `${API}/media/timeline`)
+      .filter((r) => !r.cancelled)
+      .forEach((r) => r.flush([]));
     http?.verify();
   });
 
@@ -116,6 +119,34 @@ describe('LibraryComponent', () => {
     component.refresh();
     http.expectOne(`${DAYS}&type=PHOTO`).flush(daysPage([]));
     expect(component.startMonth()).toBeNull();
+  });
+
+  it('limits the list to a period, keeps all of time on the rail, and leaves the period', async () => {
+    const { fixture, component, el, navigate } = setup({ from: '2021-03-01', to: '2021-12-31' });
+    http.expectOne((r) => r.url === `${API}/media/days`).flush(daysPage([mediaSummary('a')]));
+    const older = { month: '2021-12', count: 5, cursor: '2022-01-01' };
+    const newer = { month: '2022-07', count: 2, cursor: '2022-08-01' };
+    http.expectOne(`${API}/media/timeline?from=2021-03-01&to=2021-12-31`).flush([older]);
+    http.expectOne(`${API}/media/timeline`).flush([newer, older]);
+    await fixture.whenStable();
+    expect(component.total()).toBe(5);
+    expect(component.allMonths()).toEqual([newer, older]);
+    expect(component.showScrubber()).toBe(true);
+
+    component.showPeriod({ from: '2022-01-01', to: '2022-07-31' });
+    expect(navigate.mock.lastCall![1]!.queryParams).toMatchObject({
+      from: '2022-01-01',
+      to: '2022-07-31',
+    });
+    // A month inside the period starts the list there; one outside ends the period.
+    component.jumpTo(older);
+    http.expectOne((r) => r.params.get('cursor') === '2022-01-01').flush(daysPage([]));
+    navigate.mockClear();
+    component.jumpTo(newer);
+    expect(navigate.mock.lastCall![1]!.queryParams).toMatchObject({ from: null, to: null });
+    navigate.mockClear();
+    [...el.querySelectorAll('button')].find((b) => b.title === 'Show all dates again')!.click();
+    expect(navigate.mock.lastCall![1]!.queryParams).toMatchObject({ from: null, to: null });
   });
 
   it('moves selected items to the trash and can undo it', async () => {

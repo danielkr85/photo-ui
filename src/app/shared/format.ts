@@ -1,3 +1,5 @@
+import { lastDayOfMonth } from './dates';
+
 /** "1.5 MB" style sizes (decimal units, like file managers on macOS and phones). */
 export function formatBytes(bytes: number): string {
   if (bytes < 1000) {
@@ -57,4 +59,30 @@ export function formatDuration(ms: number): string {
 export function formatMonth(month: string): string {
   const [year, number] = month.split('-').map(Number);
   return new Date(year, number - 1, 1).toLocaleDateString(undefined, { month: 'long' });
+}
+
+/** A period as briefly as it goes: "2019", "March 2019", "Mar 2019 – Jul 2021", or with days where they matter. */
+export function formatPeriod(from: string | undefined, to: string | undefined): string {
+  const show = (iso: string, options: Intl.DateTimeFormatOptions) => {
+    const [year, month, day] = iso.split('-').map(Number);
+    return new Date(year, month - 1, day).toLocaleDateString(undefined, options);
+  };
+  const months = (!from || from.endsWith('-01')) && (!to || to === lastDayOfMonth(to.slice(0, 7)));
+  const short: Intl.DateTimeFormatOptions = months
+    ? { month: 'short', year: 'numeric' }
+    : { dateStyle: 'medium' };
+  if (!from || !to) {
+    return from ? `Since ${show(from, short)}` : to ? `Until ${show(to, short)}` : 'All dates';
+  }
+  if (from === to) {
+    return show(from, { dateStyle: 'medium' });
+  }
+  if (months && from.slice(0, 7) === to.slice(0, 7)) {
+    return show(from, { month: 'long', year: 'numeric' });
+  }
+  const [first, last] = [from.slice(0, 4), to.slice(0, 4)];
+  if (from.endsWith('-01-01') && to.endsWith('-12-31')) {
+    return first === last ? first : `${first} – ${last}`;
+  }
+  return `${show(from, short)} – ${show(to, short)}`;
 }

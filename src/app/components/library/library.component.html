@@ -253,14 +253,28 @@
   </div>
 </div>
 
-@if (filtering() && !selecting() && total()) {
+@if (!selecting() && (period() || (filtering() && total()))) {
   <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-    <span class="small text-muted" role="status"
-      >{{ total() | number }} {{ total() === 1 ? 'item matches' : 'items match' }}</span
-    >
-    <button type="button" class="btn btn-outline-primary btn-sm" (click)="selectAll()">
-      <i class="bi bi-check2-all me-1" aria-hidden="true"></i>Select all results
-    </button>
+    @if (period(); as p) {
+      <button
+        type="button"
+        class="btn btn-primary btn-sm"
+        title="Show all dates again"
+        (click)="showPeriod({})"
+      >
+        <i class="bi bi-calendar-range me-1" aria-hidden="true"></i>{{ formatPeriod(p.from, p.to)
+        }}<i class="bi bi-x-lg ms-2" aria-hidden="true"></i
+        ><span class="visually-hidden">: show all dates again</span>
+      </button>
+    }
+    @if (total()) {
+      <span class="small text-muted" role="status"
+        >{{ total() | number }} {{ total() === 1 ? 'item matches' : 'items match' }}</span
+      >
+      <button type="button" class="btn btn-outline-primary btn-sm" (click)="selectAll()">
+        <i class="bi bi-check2-all me-1" aria-hidden="true"></i>Select all results
+      </button>
+    }
   </div>
 }
 
@@ -634,8 +648,10 @@
 
 @if (showScrubber()) {
   <app-timeline-scrubber
-    [months]="timeline()!"
+    [months]="allMonths()"
     [current]="currentMonth()"
+    [period]="period()"
     (picked)="jumpTo($event)"
+    (periodPicked)="showPeriod($event)"
   />
 }

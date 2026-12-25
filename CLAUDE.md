@@ -79,7 +79,9 @@ the user scrolls), each showing a stable sample of 8 items and a "+N" tile that 
 (`/media?from=day&to=day`, 100 per page) and "Show fewer" to go back. Items still processing are refreshed with one
 `/media/summaries` call every 4 s. Day sections use `content-visibility: auto`. "Jump to" loads `/media/timeline`
 when opened and restarts the list from the chosen month's day cursor (not in the URL); the same timeline feeds the
-`timeline-scrubber` rail on the right (loaded with every new list; drag, click or arrow keys pick a month).
+`timeline-scrubber` rail on the right (loaded with every new list; a click or the arrow keys pick a month). Dragging on
+it (touch: hold still first; keyboard: Shift) marks a period, which sets `from` and `to`; the rail then still shows all
+of time (`allMonths`, a second `/media/timeline` request without the dates) with the period as a band.
 Selecting starts with "Select", or from any item: a long press (`shared/long-press.directive.ts`), its check circle on
 hover, or Ctrl/Cmd+click (`quickSelect`, which keeps the item where it is on screen when the bulk bar appears).
 "Select all" (next to the match count while filtering, and in the bulk bar) loads `/media/ids` (the user's own matches,
@@ -228,7 +230,7 @@ Stop every process you started (by PID) afterwards. Never touch a server you did
 - `git config core.autocrlf` is `true` locally; `.gitattributes` forces LF, so ignore any leftover CRLF warnings.
 
 ## Known Gaps
-- The timeline is a month menu, not a scrubber. Videos play from `playbackUrl` in a plain `<video>`
+- Videos play from `playbackUrl` in a plain `<video>`
   (the original, or the server's H.264 copy). Browser scans pick folders with `<input webkitdirectory>`; in
   headless Edge, `DOM.setFileInputFiles` needs the folder path, not the files. The grid uses square cells
   (no justified layout yet) and the viewer is an overlay without its own URL.

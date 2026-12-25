@@ -2,19 +2,30 @@
   #rail
   class="rail"
   [class.dragging]="dragging()"
+  [class.on-edge]="onEdge()"
   role="slider"
   tabindex="0"
-  aria-label="Timeline: pick a month to jump to"
+  aria-label="Timeline: pick a month to jump to, or hold Shift to mark a period"
   aria-orientation="vertical"
-  [attr.aria-valuetext]="(hover() ?? currentMark()) ? label((hover() ?? currentMark())!) : null"
+  [attr.aria-valuetext]="
+    markingText()?.label ?? ((hover() ?? currentMark()) ? label((hover() ?? currentMark())!) : null)
+  "
   (pointerdown)="onPointerDown($event)"
   (pointermove)="onPointerMove($event)"
   (pointerup)="onPointerUp($event)"
-  (pointercancel)="dragging.set(false); hover.set(null)"
+  (pointercancel)="release()"
   (pointerleave)="onPointerLeave()"
   (keydown)="onKey($event)"
-  (blur)="hover.set(null)"
+  (blur)="release()"
 >
+  @if (band(); as b) {
+    <span
+      class="band"
+      [style.top.px]="b.top"
+      [style.height.px]="b.height"
+      aria-hidden="true"
+    ></span>
+  }
   @for (mark of marks(); track mark.month.month) {
     @if (mark.year) {
       <span class="year" [style.top.px]="mark.y">{{ mark.year }}</span>
@@ -26,7 +37,19 @@
     <span class="position" [style.top.px]="mark.y" aria-hidden="true"></span>
   }
   @if (hover(); as mark) {
-    <span class="bubble" [style.top.px]="mark.y" aria-hidden="true">{{ label(mark) }}</span>
+    <span class="bubble" [style.top.px]="mark.y" aria-hidden="true">
+      @if (markingText(); as text) {
+        {{ text.label }}
+        <span class="more"
+          >{{ text.count | number }} {{ text.count === 1 ? 'item' : 'items' }}</span
+        >
+      } @else {
+        {{ label(mark) }}
+        @if (!period() && !dragging()) {
+          <span class="more hint">Drag for a period</span>
+        }
+      }
+    </span>
     <span class="line" [style.top.px]="mark.y" aria-hidden="true"></span>
   }
 </div>

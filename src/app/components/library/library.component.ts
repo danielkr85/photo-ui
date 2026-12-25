@@ -35,11 +35,14 @@ import { TagService } from '../../services/tag.service';
 import { UploadQueueService } from '../../services/upload-queue.service';
 import { inBatches } from '../../shared/batches';
 import { isIsoDate } from '../../shared/dates';
-import { formatDate, formatDuration, formatMonth } from '../../shared/format';
+import { formatDate, formatDuration, formatMonth, formatPeriod } from '../../shared/format';
 import { heroTransition } from '../../shared/hero-transition';
 import { LongPressDirective } from '../../shared/long-press.directive';
 import { MediaViewerComponent } from '../media-viewer/media-viewer.component';
-import { TimelineScrubberComponent } from '../timeline-scrubber/timeline-scrubber.component';
+import {
+  Period,
+  TimelineScrubberComponent,
+} from '../timeline-scrubber/timeline-scrubber.component';
 
 /** Days per request while scrolling, and how many of each day's items are shown before "more". */
 const DAYS_PER_PAGE = 10;
@@ -215,8 +218,22 @@ export class LibraryComponent implements OnInit {
   });
   /** How many items match the filters, anyone's included; null until known. */
   readonly total = computed(() => this.timeline()?.reduce((sum, m) => sum + m.count, 0) ?? null);
+  /**
+   * The months for the scrubber: whatever period is chosen, it shows all of time, to choose another. Kept while
+   * another list loads, so the rail doesn't blink.
+   */
+  readonly allMonths = signal<TimelineMonth[]>([]);
   /** The scrubber needs at least two months to be any use. */
-  readonly showScrubber = computed(() => (this.timeline()?.length ?? 0) > 1);
+  readonly showScrubber = computed(() => this.allMonths().length > 1);
+  /** The days the list is limited to; null for all of time. */
+  readonly period = computed<Period | null>(() => {
+    const { from, to } = this.filter();
+    return from || to ? { from, to } : null;
+  });
+  readonly formatPeriod = formatPeriod;
+  /** Where the list starts once the filters have changed. */
+  private startNext: TimelineMonth | null = null;
+  private timelineRequests = new Subscription();
   /** yyyy-MM of the day at the top of the screen, for the scrubber's marker. */
   readonly currentMonth = signal<string | null>(null);
   /** The month the list starts at, or null when it starts at the newest item. */
@@ -280,7 +297,8 @@ export class LibraryComponent implements OnInit {
     effect(() => {
       const filter = this.filter();
       untracked(() => {
-        this.reload(filter);
+        this.reload(filter, this.startNext);
+        this.startNext = null;
         this.loadTimeline();
       });
     });
@@ -386,17 +404,49 @@ export class LibraryComponent implements OnInit {
   loadTimeline(): void {
     this.timeline.set(null);
     this.timelineError.set(false);
-    this.mediaService
-      .getTimeline(this.filter())
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (months) => this.timeline.set(months),
-        error: () => this.timelineError.set(true),
-      });
+    this.timelineRequests.unsubscribe();
+    this.timelineRequests = new Subscription();
+    const filter = this.filter();
+    const load = (of: MediaFilter, use: (months: TimelineMonth[]) => void, failed: () => void) =>
+      this.timelineRequests.add(
+        this.mediaService
+          .getTimeline(of)
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe({ next: use, error: failed }),
+      );
+    load(
+      filter,
+      (months) => {
+        this.timeline.set(months);
+        if (!this.period()) {
+          this.allMonths.set(months);
+        }
+      },
+      () => this.timelineError.set(true),
+    );
+    if (this.period()) {
+      load(
+        { ...filter, from: undefined, to: undefined },
+        (months) => this.allMonths.set(months),
+        () => {}, // the rail keeps what it has; the list reports its own errors
+      );
+    }
   }
 
   jumpTo(month: TimelineMonth): void {
-    this.reload(this.filter(), month);
+    const { from, to } = this.period() ?? {};
+    if ((from && month.month < from.slice(0, 7)) || (to && month.month > to.slice(0, 7))) {
+      // Outside the chosen period: that's over then.
+      this.startNext = month;
+      this.setFilter({ from: undefined, to: undefined });
+    } else {
+      this.reload(this.filter(), month);
+    }
+    window.scrollTo({ top: 0 });
+  }
+
+  showPeriod(period: Period): void {
+    this.setFilter({ from: period.from, to: period.to });
     window.scrollTo({ top: 0 });
   }
 

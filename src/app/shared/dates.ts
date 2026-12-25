@@ -27,3 +27,9 @@ export function daysBetween(fromIso: string, toIso: string): number {
   };
   return Math.round((utc(toIso) - utc(fromIso)) / 86_400_000);
 }
+
+/** The last day of a month (yyyy-MM), as yyyy-MM-dd. */
+export function lastDayOfMonth(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  return toIsoDate(new Date(y, m, 0));
+}

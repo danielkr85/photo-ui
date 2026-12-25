@@ -21,6 +21,43 @@
   border-radius: var(--bs-border-radius);
 }
 
+/* The period the list is limited to, or being marked. Its edges can be dragged. */
+.band {
+  position: absolute;
+  right: 0;
+  width: 100%;
+  min-height: 4px;
+  border-block: 2px solid var(--bs-primary);
+  border-radius: 0.5rem 0 0 0.5rem;
+  background: rgba(var(--bs-primary-rgb), 0.2);
+  pointer-events: none;
+  transition:
+    top 0.35s var(--app-ease),
+    height 0.35s var(--app-ease);
+  animation: appear 0.35s var(--app-ease);
+}
+
+.dragging .band {
+  transition-duration: 0.12s;
+}
+
+.on-edge {
+  cursor: ns-resize;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .band {
+    transition: none;
+    animation: none;
+  }
+}
+
 .year,
 .dot,
 .position,
@@ -74,6 +111,18 @@
   background: var(--bs-emphasis-color);
   border-radius: var(--bs-border-radius-pill);
   box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.25);
+}
+
+.more {
+  margin-left: 0.4rem;
+  font-weight: 400;
+}
+
+/* Touch has its own way, and no room to say so. */
+@media (hover: none) {
+  .hint {
+    display: none;
+  }
 }
 
 @media (max-width: 575.98px) {

@@ -60,6 +60,93 @@ describe('TimelineScrubberComponent', () => {
     expect(picked).toHaveBeenCalledTimes(1);
   });
 
+  it('marks a period by dragging the mouse, whichever way, and by its edges', async () => {
+    const { fixture, component, el, picked } = await setup();
+    const periods = vi.fn();
+    component.periodPicked.subscribe(periods);
+    const rail = el.querySelector<HTMLElement>('.rail')!;
+    const y = (i: number) => 100 + component.marks()[i].y + 1;
+    const send = (type: string, clientY: number, pointerType = 'mouse') =>
+      rail.dispatchEvent(new PointerEvent(type, { clientY, pointerType }));
+    send('pointerdown', y(2));
+    send('pointermove', y(1));
+    await fixture.whenStable();
+    expect(el.querySelector('.bubble')!.textContent).toContain('200 items');
+    expect(el.querySelector('.band')).not.toBeNull();
+    send('pointerup', y(1));
+    expect(periods).toHaveBeenLastCalledWith({ from: '2025-07-01', to: '2025-12-31' });
+    expect(picked).not.toHaveBeenCalled();
+    expect(component.marking()).toBeNull();
+
+    // Escape cancels, also for the button still held.
+    document.body.append(el);
+    send('pointerdown', y(2));
+    send('pointermove', y(1));
+    expect(document.activeElement).toBe(rail);
+    rail.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    send('pointerup', y(1));
+    expect(periods).toHaveBeenCalledTimes(1);
+    expect(picked).not.toHaveBeenCalled();
+
+    // The band of the list's period: its lower edge moves, the upper one stays.
+    fixture.componentRef.setInput('period', { from: '2025-07-01', to: '2025-12-31' });
+    await fixture.whenStable();
+    send('pointerdown', y(3) - 2);
+    send('pointermove', y(3) + 1);
+    send('pointerup', y(3) + 1);
+    expect(periods).toHaveBeenLastCalledWith({ from: '2019-05-01', to: '2025-12-31' });
+  });
+
+  it('marks a period by touch after holding still; dragging at once scrubs', async () => {
+    const { component, el, picked } = await setup();
+    const periods = vi.fn();
+    component.periodPicked.subscribe(periods);
+    const rail = el.querySelector<HTMLElement>('.rail')!;
+    const y = (i: number) => 100 + component.marks()[i].y + 1;
+    const send = (type: string, clientY: number) =>
+      rail.dispatchEvent(new PointerEvent(type, { clientY, pointerType: 'touch' }));
+    vi.useFakeTimers();
+    try {
+      send('pointerdown', y(0));
+      send('pointermove', y(2));
+      vi.advanceTimersByTime(1000);
+      send('pointerup', y(2));
+      expect(picked).toHaveBeenCalledWith(MONTHS[2]);
+      expect(periods).not.toHaveBeenCalled();
+
+      send('pointerdown', y(0));
+      vi.advanceTimersByTime(400);
+      send('pointermove', y(2));
+      send('pointerup', y(2));
+      expect(periods).toHaveBeenCalledWith({ from: '2025-07-01', to: '2026-01-31' });
+      expect(picked).toHaveBeenCalledTimes(1);
+
+      // Cancelled (or Escape): nothing chosen.
+      send('pointerdown', y(0));
+      vi.advanceTimersByTime(400);
+      send('pointercancel', y(2));
+      expect(component.marking()).toBeNull();
+      expect(periods).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('marks a period with Shift and the arrow keys', async () => {
+    const { component, el, picked } = await setup('2026-01');
+    const periods = vi.fn();
+    component.periodPicked.subscribe(periods);
+    const rail = el.querySelector<HTMLElement>('.rail')!;
+    const key = (k: string, shiftKey = false) =>
+      rail.dispatchEvent(new KeyboardEvent('keydown', { key: k, shiftKey }));
+    key('ArrowDown', true);
+    key('ArrowDown', true);
+    expect(component.markingText()!.count).toBe(500);
+    key('Enter');
+    expect(periods).toHaveBeenCalledWith({ from: '2025-07-01', to: '2026-01-31' });
+    expect(picked).not.toHaveBeenCalled();
+  });
+
   it('moves by month and year with the keyboard, Enter jumps', async () => {
     const { component, el, picked } = await setup('2026-01');
     const rail = el.querySelector<HTMLElement>('.rail')!;
