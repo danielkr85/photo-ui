@@ -1,12 +1,21 @@
 import { Component, computed, inject, linkedSignal, output, signal } from '@angular/core';
 import { Album, AlbumSharing } from '../../models/album.model';
+import { MediaType } from '../../models/media.model';
 import { apiErrorMessage } from '../../models/api-error.model';
 import { AlbumService } from '../../services/album.service';
 import { AuthService } from '../../services/auth.service';
 import { AlbumEditorStore } from './album-editor.store';
 import { AlbumLinksComponent } from './album-links.component';
 
-/** Who sees the album, and deleting it. */
+interface Others {
+  key: string;
+  ownerName: string;
+  opened: boolean;
+  ids: string[];
+  types: Set<MediaType>;
+}
+
+/** Who sees the album and what of it, and deleting it. */
 @Component({
   selector: 'app-album-sharing',
   imports: [AlbumLinksComponent],
@@ -22,6 +31,8 @@ export class AlbumSharingComponent {
   readonly error = signal<string | null>(null);
   readonly saving = signal(false);
   readonly confirming = signal(false);
+  readonly opening = signal(false);
+  readonly openError = signal<string | null>(null);
 
   private readonly current = computed(() => this.store.album()?.sharing);
   readonly groupIds = linkedSignal(() => new Set(this.current()?.groups.map((g) => g.id)));
@@ -31,14 +42,26 @@ export class AlbumSharingComponent {
       !same(this.groupIds(), this.current()?.groups) ||
       !same(this.userIds(), this.current()?.users),
   );
-  /** On the pages, but invisible to people who only have the album. */
-  readonly notOpened = computed(
-    () =>
-      [...this.store.placed()].filter((id) => this.store.items().get(id)?.opened === false).length,
+  private readonly placedItems = computed(() =>
+    [...this.store.placed()].flatMap((id) => this.store.items().get(id) ?? []),
   );
-  readonly sensitiveCount = computed(
-    () => [...this.store.placed()].filter((id) => this.store.items().get(id)?.sensitive).length,
-  );
+  /** Items of someone other than the album's owner, by person and by whether people here see them. */
+  readonly others = computed<Others[]>(() => {
+    const all = new Map<string, Others>();
+    for (const { id, type, opened, ownerName } of this.placedItems()) {
+      if (ownerName !== null) {
+        const key = `${opened} ${ownerName}`;
+        const same = all.get(key) ?? { key, ownerName, opened, ids: [], types: new Set() };
+        same.ids.push(id);
+        same.types.add(type);
+        all.set(key, same);
+      }
+    }
+    return [...all.values()].sort((a, b) => a.ownerName.localeCompare(b.ownerName));
+  });
+  readonly count = (o: Others) =>
+    `${o.ids.length} ${o.types.size > 1 ? 'item' : o.types.has('VIDEO') ? 'video' : 'photo'}${o.ids.length === 1 ? '' : 's'}`;
+  readonly sensitiveCount = computed(() => this.placedItems().filter((i) => i.sensitive).length);
 
   constructor() {
     this.albumService.getSharingOptions().subscribe({
@@ -68,6 +91,26 @@ export class AlbumSharingComponent {
     this.options.update(
       (o) => o && { ...o, users: [...o.users, guest].sort((a, b) => a.name.localeCompare(b.name)) },
     );
+  }
+
+  /** Shows someone else's items to everyone here, or hides them again. */
+  setOpened(others: Others, opened: boolean): void {
+    this.opening.set(true);
+    this.openError.set(null);
+    const groupIds = this.groupIds();
+    const userIds = this.userIds();
+    this.albumService.openItems(this.store.album()!.id, others.ids, opened).subscribe({
+      next: (album) => {
+        this.store.updateFacts(album);
+        this.groupIds.set(groupIds); // ticks that aren't saved yet
+        this.userIds.set(userIds);
+        this.opening.set(false);
+      },
+      error: (err) => {
+        this.openError.set(apiErrorMessage(err, 'That could not be changed.'));
+        this.opening.set(false);
+      },
+    });
   }
 
   save(): void {

@@ -187,6 +187,7 @@ export function albumItem(id: string, overrides: Partial<AlbumItem> = {}): Album
     height: 3000,
     durationMs: null,
     opened: true,
+    ownerName: null,
     sensitive: false,
     locked: false,
     thumbUrl: `https://bucket.example/derivatives/${id}/thumb.webp?sig=1`,

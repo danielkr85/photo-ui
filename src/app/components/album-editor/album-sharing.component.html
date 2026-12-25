@@ -53,11 +53,37 @@
     <span class="visually-hidden">Loading…</span>
   </div>
 }
-@if (notOpened(); as count) {
+@if (openError()) {
+  <div class="alert alert-danger py-2" role="alert">{{ openError() }}</div>
+}
+@for (o of others(); track o.key) {
   <div class="alert alert-info py-2 small">
-    {{ count === 1 ? '1 item belongs' : count + ' items belong' }} to someone other than the album's
-    owner. Only people who can see {{ count === 1 ? 'it' : 'them' }} in their library anyway will
-    see {{ count === 1 ? 'it' : 'them' }} here.
+    @if (o.opened) {
+      <p class="mb-2">
+        {{ count(o) }} by {{ o.ownerName }}: shown to everyone this album is shared with.
+      </p>
+    } @else {
+      <p class="mb-2">
+        {{ count(o) }} by {{ o.ownerName }}: hidden here from people who don't see
+        {{ o.ids.length === 1 ? 'it' : 'them' }} in their own library.
+        @if (auth.isAdmin()) {
+          Ask {{ o.ownerName }} before you show {{ o.ids.length === 1 ? 'it' : 'them' }}.
+        } @else {
+          An admin can show {{ o.ids.length === 1 ? 'it' : 'them' }} to everyone.
+        }
+      </p>
+    }
+    @if (auth.isAdmin()) {
+      <button
+        type="button"
+        class="btn btn-sm"
+        [class]="o.opened ? 'btn-outline-secondary' : 'btn-primary'"
+        [disabled]="opening()"
+        (click)="setOpened(o, !o.opened)"
+      >
+        {{ o.opened ? 'Hide again' : 'Show to everyone with this album' }}
+      </button>
+    }
   </div>
 }
 @if (sensitiveCount()) {

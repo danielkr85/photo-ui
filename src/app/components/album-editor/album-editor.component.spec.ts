@@ -382,7 +382,7 @@ describe('AlbumEditorComponent', () => {
 
   it('shares with the chosen groups and people, and says what they will not see', async () => {
     const theirs = album('a1', [[mediaElement('e1', 'm1')]], {
-      items: [albumItem('m1', { opened: false })],
+      items: [albumItem('m1', { opened: false, ownerName: 'Bob' })],
       sharing: { groups: [{ id: 3, name: 'Family' }], users: [] },
     });
     const { http, fixture, component, root } = await setup(theirs);
@@ -397,7 +397,8 @@ describe('AlbumEditorComponent', () => {
     });
     fixture.detectChanges();
     const panel = root.querySelector('app-album-sharing')!;
-    expect(panel.textContent).toContain('1 item belongs to someone other');
+    expect(panel.textContent).toContain('1 photo by Bob: hidden here');
+    expect(panel.textContent).toContain('An admin can show it');
     panel.querySelector<HTMLElement>('#share-group-3')!.click();
     panel.querySelector<HTMLElement>('#share-user-9')!.click();
     fixture.detectChanges();

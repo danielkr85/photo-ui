@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { UserRole } from '../../models/auth.model';
 import { AuthService } from '../../services/auth.service';
-import { album, user } from '../../testing/api-fixtures';
+import { album, albumItem, mediaElement, user } from '../../testing/api-fixtures';
 import { TEST_USER, tokens } from '../../testing/auth-fixtures';
 import { AlbumEditorStore } from './album-editor.store';
 import { AlbumSharingComponent } from './album-sharing.component';
@@ -13,7 +13,7 @@ import { AlbumSharingComponent } from './album-sharing.component';
 const API = environment.apiUrl;
 const EXPIRES = '2027-12-25T12:00:00Z';
 
-describe('AlbumSharingComponent, personal links', () => {
+describe('AlbumSharingComponent', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
@@ -42,10 +42,10 @@ describe('AlbumSharingComponent, personal links', () => {
     },
   });
 
-  function show(role: UserRole) {
+  function show(role: UserRole, prepare = (store: AlbumEditorStore) => store.updateFacts(shared)) {
     TestBed.inject(AuthService).login({ email: 'me@example.com', password: 'x' }).subscribe();
     http.expectOne(`${API}/auth/login`).flush(tokens('access', undefined, { ...TEST_USER, role }));
-    TestBed.inject(AlbumEditorStore).updateFacts(shared);
+    prepare(TestBed.inject(AlbumEditorStore));
     const fixture = TestBed.createComponent(AlbumSharingComponent);
     fixture.detectChanges();
     http.expectOne(`${API}/albums/sharing-options`).flush({
@@ -106,6 +106,39 @@ describe('AlbumSharingComponent, personal links', () => {
     expect(people.length).toBe(2); // not Bob, who has a library
     expect(people[0]).toContain('Grandma');
   });
+
+  it('shows items of others to everyone with the album, and hides them again', () => {
+    const { fixture, root, click } = show('ADMIN', (store) => {
+      const pages = [
+        [mediaElement('e1', 'm1'), mediaElement('e2', 'm2'), mediaElement('e3', 'm3')],
+      ];
+      store.open(album('a1', pages, { items: items(false), sharing: shared.sharing }));
+    });
+    root.querySelector<HTMLElement>('#share-group-3')!.click(); // not saved yet
+    expect(root.textContent).toContain('2 photos by Abigail: hidden here');
+    click('Show to everyone with this album');
+    const req = http.expectOne(`${API}/admin/albums/a1/opened-items`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ mediaIds: ['m2', 'm3'], opened: true });
+    req.flush({ ...shared, items: items(true) });
+    fixture.detectChanges();
+    expect(root.textContent).toContain('2 photos by Abigail: shown to everyone');
+    expect(root.querySelector<HTMLInputElement>('#share-group-3')!.checked).toBe(true);
+
+    click('Hide again');
+    const hide = http.expectOne(`${API}/admin/albums/a1/opened-items`);
+    expect(hide.request.body).toEqual({ mediaIds: ['m2', 'm3'], opened: false });
+    hide.flush({ message: 'x' }, { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+    expect(root.textContent).toContain('shown to everyone');
+    expect(root.querySelector('.alert-danger')).not.toBeNull();
+  });
+
+  const items = (opened: boolean) => [
+    albumItem('m1'),
+    albumItem('m2', { opened, ownerName: 'Abigail' }),
+    albumItem('m3', { opened, ownerName: 'Abigail' }),
+  ];
 
   it('replaces and cancels a link after asking', () => {
     const { fixture, root, click } = show('ADMIN');

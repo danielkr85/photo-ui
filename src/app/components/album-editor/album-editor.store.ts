@@ -150,6 +150,7 @@ export class AlbumEditorStore implements OnDestroy {
   /** Sharing and songs are saved by themselves and leave the content alone. */
   updateFacts(album: Album): void {
     this.album.set(album);
+    this.mergeItems(album.items);
   }
 
   /** Saves until nothing is left to save; false if that didn't work. */
@@ -413,6 +414,7 @@ export class AlbumEditorStore implements OnDestroy {
         height: media.height,
         durationMs: media.durationMs,
         opened: media.mine === (this.album()?.mine ?? true),
+        ownerName: null,
         sensitive: media.sensitive,
         locked: media.locked,
         thumbUrl: media.thumbUrl,

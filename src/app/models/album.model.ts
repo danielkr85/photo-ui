@@ -112,8 +112,10 @@ export interface AlbumItem {
   width: number | null;
   height: number | null;
   durationMs: number | null;
-  /** False: people the album is shared with don't see it, because it isn't the album owner's own. */
+  /** False: people the album is shared with don't see it. It isn't the album owner's own, and no admin opened it. */
   opened: boolean;
+  /** Whose it is if not the album owner's; null otherwise, for people who can't edit, and until the first save. */
+  ownerName: string | null;
   sensitive: boolean;
   /** Sensitive and sent without the PIN: all URLs are null. */
   locked: boolean;

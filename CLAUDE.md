@@ -167,6 +167,8 @@ transform itself, without change detection. Viewers get no originals, so photos 
 - **Personal links** (`album-links` in the editor's share panel, admins only): `/open/<album>#<secret>` signs an albums-only
   person in and goes on to the album. The secret stays after the `#` (never sent with a request for the page) and leaves the
   history. People with a library keep their own account when they open one. Link-only people have no `email`.
+- In an album, items of others than its owner are hidden from people who only have the album until an admin opens them
+  there (share panel; `AlbumItem.opened` and `ownerName`).
 - Only an item's owner edits its tags and metadata. Hide or disable those controls for everyone else.
 - The owner and admins delete (`canTrash`). Deleting moves to the trash: it asks for confirmation in place (no
   `confirm()` dialogs) and still offers Undo.

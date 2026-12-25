@@ -66,6 +66,14 @@ export class AlbumService {
     });
   }
 
+  /** ADMIN only: shows other people's items to everyone this album is shared with, or hides them again. */
+  openItems(id: string, mediaIds: string[], opened: boolean): Observable<Album> {
+    return this.http.put<Album>(`${environment.apiUrl}/admin/albums/${id}/opened-items`, {
+      mediaIds,
+      opened,
+    });
+  }
+
   deleteSong(id: string, songId: string): Observable<Album> {
     return this.http.delete<Album>(`${this.baseUrl}/${id}/songs/${songId}`);
   }
