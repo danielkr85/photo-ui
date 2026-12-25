@@ -19,6 +19,7 @@ import { AlbumService } from '../../services/album.service';
 import { SensitiveService } from '../../services/sensitive.service';
 import { ThemeService } from '../../services/theme.service';
 import { heroTransition } from '../../shared/hero-transition';
+import { partUrl, VideoPartDirective } from '../../shared/video-part.directive';
 import { ZoomPanDirective } from '../../shared/zoom-pan.directive';
 import { AlbumBookComponent } from '../album-book/album-book.component';
 import { SoundButtonComponent } from '../sound-button/sound-button.component';
@@ -36,7 +37,13 @@ const IDLE_MS = 2500;
  */
 @Component({
   selector: 'app-album-viewer',
-  imports: [AlbumBookComponent, RouterLink, SoundButtonComponent, ZoomPanDirective],
+  imports: [
+    AlbumBookComponent,
+    RouterLink,
+    SoundButtonComponent,
+    VideoPartDirective,
+    ZoomPanDirective,
+  ],
   providers: [AlbumMusicService],
   templateUrl: './album-viewer.component.html',
   styleUrls: ['../../shared/lightbox.css', './album-viewer.component.css'],
@@ -49,6 +56,7 @@ export class AlbumViewerComponent {
   private readonly router = inject(Router);
   private readonly appRef = inject(ApplicationRef);
   readonly music = inject(AlbumMusicService);
+  readonly partUrl = partUrl;
 
   private readonly id = this.route.snapshot.paramMap.get('id')!;
   private readonly params = toSignal(this.route.queryParamMap, {

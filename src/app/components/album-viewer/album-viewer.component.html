@@ -152,14 +152,15 @@
         } @else if (media.item.type === 'VIDEO' && media.item.playbackUrl) {
           <video
             class="hero"
-            [src]="media.item.playbackUrl"
+            [src]="partUrl(media.item.playbackUrl, media.element.trim)"
+            [appVideoPart]="media.element.trim"
             [poster]="media.item.previewUrl ?? ''"
             controls
             autoplay
             playsinline
           ></video>
         } @else {
-          @if (media.item.clipUrl) {
+          @if (media.item.clipUrl && !media.element.trim) {
             <video
               class="hero"
               [src]="media.item.clipUrl"

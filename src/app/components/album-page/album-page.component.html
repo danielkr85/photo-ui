@@ -5,6 +5,13 @@
   [style.background-color]="page().background.color"
   [style.background-image]="pattern()"
 >
+  @if (page().background.animation; as effect) {
+    <app-album-effect
+      [effect]="effect"
+      [color]="page().background.color"
+      [still]="mode() === 'thumb'"
+    />
+  }
   @for (e of page().elements; track e.id) {
     @if (isButton(e)) {
       <button
@@ -70,6 +77,8 @@
                 <video
                   [class.started]="started().has(e.id)"
                   [src]="url"
+                  [appVideoPart]="e.trim"
+                  [partLoops]="true"
                   [style]="cropStyle(e.crop)"
                   [muted]="true"
                   autoplay
@@ -79,7 +88,10 @@
                 ></video>
               }
               @if (media.type === 'VIDEO' && mode() !== 'thumb') {
-                <app-video-badge [durationMs]="media.durationMs" [hint]="mode() === 'view'" />
+                <app-video-badge
+                  [durationMs]="e.trim ? e.trim.endMs - e.trim.startMs : media.durationMs"
+                  [hint]="mode() === 'view'"
+                />
               }
             }
           } @else {

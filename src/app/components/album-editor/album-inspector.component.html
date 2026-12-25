@@ -70,6 +70,26 @@
         <i class="bi bi-arrows-move me-1" aria-hidden="true"></i>Move and zoom in the frame
       </button>
     }
+    @if (video(); as video) {
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <button
+          type="button"
+          class="btn btn-sm btn-outline-primary"
+          [disabled]="!video.playbackUrl"
+          (click)="trimmer.open(e)"
+        >
+          <i class="bi bi-scissors me-1" aria-hidden="true"></i>Pick a part of the video
+        </button>
+        @if (e.trim; as part) {
+          <span class="small">{{ clock(part.startMs) }} – {{ clock(part.endMs) }}</span>
+          <button type="button" class="btn btn-sm btn-link p-0" (click)="store.setTrim(e.id, null)">
+            Play all of it
+          </button>
+        } @else if (!video.playbackUrl) {
+          <span class="small text-body-secondary">Possible once the album is saved.</span>
+        }
+      </div>
+    }
     <div class="row g-2 mb-2">
       <div class="col-7">
         <label class="form-label small mb-1" for="frameStyle">Frame</label>
@@ -185,3 +205,4 @@
     (input)="setRotation(+$any($event.target).value)"
   />
 }
+<app-album-video-trim #trimmer />

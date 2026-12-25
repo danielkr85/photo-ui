@@ -49,6 +49,7 @@ src/app/
 │                        related-media (same day, tag or nearby days, for a group in admin-similar),
 │                        albums (list + start), album-page (draws a page: view, edit, thumb), album-book (turns
 │                        between pages with their transitions), album-viewer, sound-button (its speaker), video-badge,
+│                        album-effect (moving backgrounds),
 │                        album-editor (canvas, its panels, and AlbumEditorStore), color-picker
 ├── services/            all HTTP calls; one service per backend resource (AdminUserService in user.service.ts,
 │                        AdminGroupService in group.service.ts, TagService + AdminTagService in tag.service.ts,
@@ -107,8 +108,11 @@ width), so every size on it is `calc(var(--u) * n)`. The viewer uses only what `
 album is shared with get 404 from `/media/{id}`. In the editor every change goes through `AlbumEditorStore.change()`
 (undo and autosave; one save at a time, with the `version` of the last). To add a theme: an entry in
 `shared/album-themes.ts`, its SVGs in `public/album/stickers/<id>/`, and CSS for new frames in
-`album-page.component.css`. Videos on a page play their silent clip by themselves
-(only when pointed at with reduced motion). Page transitions are CSS in `album-book.component.css` (an out and an in half each; back plays
+`album-page.component.css`. Animated backgrounds (`album-effect`) are pieces from `shared/album-effects.ts` moved by CSS
+(transforms and opacity only), frozen in thumbnails and with reduced motion. Videos on a page play their silent clip by themselves
+(only when pointed at with reduced motion); one with a `trim` plays that part of the real video instead. `appVideoPart` keeps any
+player within a part (the file is always the whole video), `album-video-trim` picks it. `album-page-strip` reorders pages by
+dragging (a finger holds first). Page transitions are CSS in `album-book.component.css` (an out and an in half each; back plays
 them reversed). Built-in tunes are notes played with Web Audio (`AlbumMusicService`). Music starts when an album opens; where
 the browser holds it back (`waiting`), with the first click or key. Page colours are the album maker's, so they don't follow the palette.
 A photo's `crop` (`{ x, y, zoom }`, null: centred) is drawn with percentages only (`cropStyle`), so it holds for any frame

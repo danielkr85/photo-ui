@@ -15,6 +15,7 @@ import {
   MAX_ELEMENTS,
   MAX_PAGES,
   MediaElement,
+  VideoTrim,
   PAGE_HEIGHT,
   PAGE_WIDTH,
 } from '../../models/album.model';
@@ -320,15 +321,19 @@ export class AlbumEditorStore implements OnDestroy {
   }
 
   movePage(by: -1 | 1): void {
-    const from = this.pageIndex();
-    const to = from + by;
-    if (to >= 0 && to < this.pages().length) {
+    this.movePageTo(this.pageIndex(), this.pageIndex() + by);
+  }
+
+  /** Puts a page in another place. The page being edited stays the one shown, wherever it ends up. */
+  movePageTo(from: number, to: number): void {
+    const shown = this.page();
+    if (from !== to && this.pages()[from] && this.pages()[to]) {
       this.setPages((pages) => {
         const next = [...pages];
-        [next[from], next[to]] = [next[to], next[from]];
+        next.splice(to, 0, ...next.splice(from, 1));
         return next;
       });
-      this.wantedPage.set(to);
+      this.wantedPage.set(this.pages().indexOf(shown!));
     }
   }
 
@@ -428,6 +433,7 @@ export class AlbumEditorStore implements OnDestroy {
         mediaId: media.id,
         frame: { ...this.theme().frame },
         crop: null,
+        trim: null,
         caption: null,
       },
       at,
@@ -509,6 +515,13 @@ export class AlbumEditorStore implements OnDestroy {
 
   private setCrop(crop: (e: MediaElement) => AlbumCrop | null, key: string | null = null): void {
     this.update((e) => (e.kind === 'MEDIA' ? { ...e, crop: crop(e) } : e), key);
+  }
+
+  /** The part of a video that plays; null for all of it. */
+  setTrim(elementId: string, trim: VideoTrim | null): void {
+    this.setElements((all) =>
+      all.map((e) => (e.id === elementId && e.kind === 'MEDIA' ? { ...e, trim } : e)),
+    );
   }
 
   /** Gives every photo and video in the album the selected one's frame. */

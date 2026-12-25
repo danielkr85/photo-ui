@@ -1,0 +1,133 @@
+/* Sizes and distances are in page units (--u, from album-page). Only transforms and opacity move, which the graphics
+   card does by itself. Every piece starts somewhere in the middle of its way (a negative delay). */
+:host {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+i {
+  position: absolute;
+  top: 0;
+  left: var(--x);
+  width: calc(var(--u) * var(--size));
+  height: calc(var(--u) * var(--size));
+  opacity: var(--opacity);
+  animation-duration: var(--time), var(--time-2);
+  animation-delay: var(--delay), var(--delay);
+  animation-iteration-count: infinite;
+  animation-timing-function: linear, ease-in-out;
+  animation-direction: normal, alternate;
+}
+
+:host([data-effect='snow']) i {
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--color) 35%, transparent 70%);
+  animation-name: fall, sway;
+}
+
+:host([data-effect='stars']) i,
+:host([data-effect='lights']) i {
+  top: var(--y);
+  margin: calc(var(--u) * var(--size) / -2);
+  animation-direction: alternate;
+}
+
+:host([data-effect='stars']) i {
+  background: var(--color);
+  clip-path: polygon(50% 0, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 43%);
+  animation-name: twinkle;
+  animation-timing-function: ease-in-out;
+}
+
+:host([data-effect='lights']) i {
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--color) 45%, transparent 71%);
+  animation-name: glow, drift;
+  animation-timing-function: ease-in-out;
+}
+
+:host([data-effect='confetti']) i {
+  height: calc(var(--u) * var(--size) * 0.55);
+  background: var(--color);
+  animation-name: fall, tumble;
+  animation-timing-function: linear;
+  animation-direction: normal;
+}
+
+:host([data-effect='petals']) i,
+:host([data-effect='leaves']) i {
+  height: calc(var(--u) * var(--size) * 0.7);
+  border-radius: 100% 0;
+  background: linear-gradient(135deg, var(--color), color-mix(in srgb, var(--color), #fff 35%));
+  animation-name: fall, flutter;
+}
+
+:host(.still) i {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  i {
+    animation-play-state: paused !important;
+  }
+}
+
+@keyframes fall {
+  from {
+    translate: 0 calc(var(--u) * -80);
+  }
+  to {
+    translate: 0 calc(var(--u) * 980);
+  }
+}
+
+@keyframes sway {
+  from {
+    transform: translateX(calc(var(--u) * var(--sway) * -1));
+  }
+  to {
+    transform: translateX(calc(var(--u) * var(--sway)));
+  }
+}
+
+@keyframes flutter {
+  from {
+    transform: translateX(calc(var(--u) * var(--sway) * -1)) rotate(calc(var(--turn) - 50deg));
+  }
+  to {
+    transform: translateX(calc(var(--u) * var(--sway))) rotate(calc(var(--turn) + 70deg));
+  }
+}
+
+@keyframes tumble {
+  from {
+    transform: rotate(var(--turn)) rotate3d(1, 0.4, 0, 0deg);
+  }
+  to {
+    transform: rotate(var(--turn)) rotate3d(1, 0.4, 0, 360deg);
+  }
+}
+
+@keyframes twinkle {
+  from {
+    opacity: 0.08;
+    scale: 0.45;
+  }
+}
+
+@keyframes glow {
+  from {
+    opacity: 0.04;
+  }
+}
+
+@keyframes drift {
+  from {
+    transform: translate(calc(var(--u) * var(--sway) * -1), calc(var(--u) * 40));
+  }
+  to {
+    transform: translate(calc(var(--u) * var(--sway)), calc(var(--u) * -40));
+  }
+}

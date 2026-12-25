@@ -1,0 +1,79 @@
+.strip {
+  position: relative;
+  display: flex;
+  gap: 0.75rem;
+  padding: 8px 4px 0.75rem;
+  overflow-x: auto;
+}
+
+.mini {
+  flex: 0 0 104px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.mini app-album-page,
+.plus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--bs-border-radius-sm);
+  pointer-events: none;
+}
+
+.mini app-album-page {
+  display: block;
+  transition:
+    scale 0.35s var(--app-ease),
+    box-shadow 0.35s var(--app-ease);
+}
+
+.plus {
+  border: 2px dashed var(--bs-border-color);
+}
+
+.mini[aria-current] app-album-page,
+.mini:focus-visible app-album-page {
+  outline: 3px solid var(--bs-primary);
+}
+
+/* With a mouse, dragging works at once. */
+@media not (pointer: coarse) {
+  .hold {
+    display: none;
+  }
+}
+
+/* The others make room; the lifted one follows the pointer without delay. */
+.sorting {
+  cursor: grabbing;
+}
+
+.sorting .mini {
+  cursor: inherit;
+  transition: translate 0.35s var(--app-ease);
+}
+
+.sorting .lifted {
+  z-index: 1;
+  transition: none;
+}
+
+.sorting .lifted app-album-page {
+  scale: 1.08;
+  box-shadow: 0 0.5rem 1.25rem rgba(0, 0, 0, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sorting .mini,
+  .mini app-album-page {
+    transition: none;
+  }
+}

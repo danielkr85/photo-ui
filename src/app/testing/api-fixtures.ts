@@ -212,6 +212,7 @@ export function mediaElement(
     mediaId,
     frame: { style: 'lights', color: '#7d0f1f', width: 24 },
     crop: null,
+    trim: null,
     caption: null,
     ...overrides,
   };
@@ -235,7 +236,7 @@ export function album(
     version: 1,
     pages: pages.map((elements, i) => ({
       id: `p${i + 1}`,
-      background: { color: '#0b5d3b', pattern: 'snow' },
+      background: { color: '#0b5d3b', pattern: 'snow', animation: null },
       transition: null,
       elements,
     })),

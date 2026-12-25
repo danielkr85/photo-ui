@@ -68,7 +68,7 @@ describe('AlbumsComponent and who gets where', () => {
       pages: [
         {
           id: expect.stringMatching(/^[A-Za-z0-9-]{1,40}$/),
-          background: { color: '#0b5d3b', pattern: 'snow' },
+          background: { color: '#0b5d3b', pattern: 'snow', animation: null },
           transition: null,
           elements: [],
         },

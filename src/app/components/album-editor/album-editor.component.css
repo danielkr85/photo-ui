@@ -226,45 +226,6 @@
   color: #fff;
 }
 
-.strip {
-  display: flex;
-  gap: 0.75rem;
-  padding: 4px 4px 0.75rem;
-  overflow-x: auto;
-}
-
-.mini {
-  flex: 0 0 104px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-}
-
-.mini app-album-page,
-.plus {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  aspect-ratio: 4 / 3;
-  overflow: hidden;
-  border-radius: var(--bs-border-radius-sm);
-  pointer-events: none;
-}
-
-.mini app-album-page {
-  display: block;
-}
-
-.plus {
-  border: 2px dashed var(--bs-border-color);
-}
-
-.mini[aria-current] app-album-page,
-.mini:focus-visible app-album-page {
-  outline: 3px solid var(--bs-primary);
-}
-
 .panel {
   max-height: 70vh;
   overflow-y: auto;

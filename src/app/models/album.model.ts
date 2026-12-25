@@ -14,6 +14,8 @@ export interface AlbumBackground {
   color: string;
   /** See PATTERNS in shared/album-themes.ts. */
   pattern: string | null;
+  /** What moves over it, behind the elements: see EFFECTS in shared/album-themes.ts. */
+  animation: string | null;
 }
 
 export interface AlbumFrame {
@@ -36,6 +38,13 @@ export interface AlbumCrop {
 }
 export const MAX_CROP_ZOOM = 5;
 
+/** The part of a video that plays, in milliseconds from its start. */
+export interface VideoTrim {
+  startMs: number;
+  endMs: number;
+}
+export const MIN_TRIM_MS = 500;
+
 interface PlacedElement {
   id: string;
   /** Upper left corner before turning by `rotation` degrees around the centre. */
@@ -52,6 +61,8 @@ export interface MediaElement extends PlacedElement {
   frame: AlbumFrame | null;
   /** Null: the middle, as large as it takes to fill the frame. */
   crop: AlbumCrop | null;
+  /** Videos; null: all of it. The file is always the whole one, see VideoPartDirective. */
+  trim: VideoTrim | null;
   caption: string | null;
 }
 

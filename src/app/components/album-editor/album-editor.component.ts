@@ -43,6 +43,7 @@ import { AlbumInspectorComponent } from './album-inspector.component';
 import { AlbumMediaPickerComponent } from './album-media-picker.component';
 import { AlbumMusicPanelComponent } from './album-music-panel.component';
 import { AlbumPagePanelComponent } from './album-page-panel.component';
+import { AlbumPageStripComponent } from './album-page-strip.component';
 import { AlbumSharingComponent } from './album-sharing.component';
 import { AlbumStickersComponent } from './album-stickers.component';
 
@@ -90,6 +91,7 @@ let gestures = 0;
     AlbumMediaPickerComponent,
     AlbumMusicPanelComponent,
     AlbumPagePanelComponent,
+    AlbumPageStripComponent,
     AlbumSharingComponent,
     AlbumStickersComponent,
   ],

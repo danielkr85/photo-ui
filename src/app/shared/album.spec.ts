@@ -13,7 +13,8 @@ import {
   snapAngle,
   turnedBack,
 } from './album-geometry';
-import { FRAMES, PATTERNS, themeById, THEMES, TRANSITIONS } from './album-themes';
+import { EFFECTS, FRAMES, PATTERNS, themeById, THEMES, TRANSITIONS } from './album-themes';
+import { isLight, particles } from './album-effects';
 import { frequency, readTune, TUNES } from './album-tunes';
 
 const BOX = { x: 100, y: 100, width: 200, height: 100, rotation: 0 };
@@ -167,6 +168,29 @@ describe('album themes', () => {
       expect(id).toMatch(/^[a-z0-9][a-z0-9-]{0,39}$/);
     }
     expect(themeById('from-the-future').id).toBe('classic');
+  });
+});
+
+describe('album effects', () => {
+  it('have pieces for every choice, the same each time, and fewer in thumbnails', () => {
+    for (const { id } of EFFECTS) {
+      expect(id).toMatch(/^[a-z0-9][a-z0-9-]{0,39}$/);
+      const pieces = particles(id, '#0b5d3b');
+      expect(pieces.length).toBeGreaterThan(16);
+      expect(particles(id, '#0b5d3b')).toEqual(pieces);
+      expect(particles(id, '#0b5d3b', true)).toHaveLength(16);
+    }
+    for (const theme of THEMES) {
+      expect(EFFECTS.map((e) => e.id)).toEqual(expect.arrayContaining(theme.effects));
+    }
+    expect(particles('from-the-future', '#0b5d3b')).toEqual([]);
+  });
+
+  it('show on light pages too', () => {
+    expect(isLight('#fff8f1')).toBe(true);
+    expect(isLight('#0b5d3b')).toBe(false);
+    expect(particles('snow', '#0b5d3b')[0]['--color']).toBe('#ffffff');
+    expect(particles('snow', '#ffffff')[0]['--color']).not.toBe('#ffffff');
   });
 });
 

@@ -3,16 +3,24 @@ import { AlbumElement } from '../../models/album.model';
 import { FONTS, FRAMES, themedFirst } from '../../shared/album-themes';
 import { ColorPickerComponent } from '../color-picker/color-picker.component';
 import { AlbumEditorStore } from './album-editor.store';
+import { AlbumVideoTrimComponent, clock } from './album-video-trim.component';
 
 /** The selected element's look: frame and caption, or text, and what all elements have. */
 @Component({
   selector: 'app-album-inspector',
-  imports: [ColorPickerComponent],
+  imports: [AlbumVideoTrimComponent, ColorPickerComponent],
   templateUrl: './album-inspector.component.html',
 })
 export class AlbumInspectorComponent {
   readonly store = inject(AlbumEditorStore);
   readonly fonts = FONTS;
+  readonly clock = clock;
+  /** The selected element's video, if it can be shown. */
+  readonly video = computed(() => {
+    const e = this.store.selected();
+    const item = e?.kind === 'MEDIA' ? this.store.items().get(e.mediaId) : undefined;
+    return item?.type === 'VIDEO' && !item.locked ? item : null;
+  });
   readonly frames = computed(() => themedFirst(FRAMES, this.store.theme().frames));
   readonly name = computed(() => {
     const e = this.store.selected();

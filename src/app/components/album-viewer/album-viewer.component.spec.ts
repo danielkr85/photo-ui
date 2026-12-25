@@ -218,6 +218,45 @@ describe('AlbumViewerComponent', () => {
     http.verify();
   });
 
+  it('plays only the picked part of a video, on the page and opened', async () => {
+    const { http, component, root, settle } = await setup();
+    const loaded = shared();
+    const video = loaded.items.find((i) => i.type === 'VIDEO')!;
+    video.playbackUrl = 'https://bucket.example/playback.mp4?sig=1';
+    for (const e of loaded.pages[1].elements) {
+      if (e.kind === 'MEDIA' && e.mediaId === video.id) {
+        e.trim = { startMs: 2000, endMs: 7000 };
+      }
+    }
+    http.expectOne(URL).flush(loaded);
+    await settle();
+    component.turn(1);
+    await settle();
+    const part = 'https://bucket.example/playback.mp4?sig=1#t=2';
+    const onPage = root.querySelector<HTMLVideoElement>('.picture video')!;
+    expect(onPage.src).toBe(part);
+    expect(onPage.muted).toBe(true);
+    expect(root.querySelector('app-video-badge')!.textContent).toContain('0:05');
+    onPage.closest('button')!.click();
+    await settle();
+    expect(root.querySelector<HTMLVideoElement>('dialog video')!.src).toBe(part);
+    component.popped();
+    http.verify();
+  });
+
+  it('lets a background move behind the photos', async () => {
+    const { http, root, settle } = await setup();
+    const loaded = shared();
+    loaded.pages[0].background.animation = 'snow';
+    http.expectOne(URL).flush(loaded);
+    await settle();
+    const effect = root.querySelector('.sheet')!.firstElementChild!;
+    expect(effect.getAttribute('data-effect')).toBe('snow');
+    expect(effect.getAttribute('aria-hidden')).toBe('true');
+    expect(effect.classList).not.toContain('still');
+    http.verify();
+  });
+
   it('hides the controls in full screen while the mouse rests', async () => {
     const { http, component, settle } = await setup();
     http.expectOne(URL).flush(shared());

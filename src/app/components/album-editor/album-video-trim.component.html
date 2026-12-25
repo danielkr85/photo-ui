@@ -1,0 +1,123 @@
+@if (opened(); as o) {
+  <dialog
+    #dialog
+    class="lightbox"
+    aria-label="Pick a part of the video"
+    [style.--ratio]="o.ratio"
+    (cancel)="cancel($event)"
+    (keydown)="$event.stopPropagation()"
+  >
+    <div class="layout">
+      <div class="screen">
+        <video
+          #video
+          [src]="o.url"
+          [appVideoPart]="grip() ? null : part()"
+          [partLoops]="true"
+          autoplay
+          playsinline
+          (loadedmetadata)="loaded()"
+          (play)="playing.set(true)"
+          (pause)="playing.set(false)"
+          (error)="failed.set(true)"
+          (click)="togglePlay()"
+        ></video>
+        @if (failed()) {
+          <p class="glass message" role="alert">
+            This browser can't play the video yet. A copy that it can play is made after saving; try
+            again in a few minutes.
+          </p>
+        }
+      </div>
+      <div class="glass tools">
+        <div
+          #track
+          class="track"
+          (pointerdown)="pointerDown($event)"
+          (pointermove)="pointerMove($event)"
+          (pointerup)="pointerUp($event)"
+          (pointercancel)="pointerUp($event)"
+        >
+          <canvas #film aria-hidden="true"></canvas>
+          <span class="outside" [style.width.%]="left()"></span>
+          <span class="outside end" [style.width.%]="right()"></span>
+          <span #playhead class="playhead"></span>
+          <span
+            class="part"
+            data-grip="both"
+            [style.left.%]="left()"
+            [style.right.%]="right()"
+          ></span>
+          <span
+            class="grip"
+            role="slider"
+            tabindex="0"
+            data-grip="start"
+            aria-label="Start of the part"
+            aria-valuemin="0"
+            [attr.aria-valuemax]="part().endMs - minLength"
+            [attr.aria-valuenow]="part().startMs"
+            [attr.aria-valuetext]="clock(part().startMs)"
+            [style.left.%]="left()"
+            (keydown)="handleKey($event, 'start')"
+          ></span>
+          <span
+            class="grip end"
+            role="slider"
+            tabindex="0"
+            data-grip="end"
+            aria-label="End of the part"
+            [attr.aria-valuemin]="part().startMs + minLength"
+            [attr.aria-valuemax]="length()"
+            [attr.aria-valuenow]="part().endMs"
+            [attr.aria-valuetext]="clock(part().endMs)"
+            [style.right.%]="right()"
+            (keydown)="handleKey($event, 'end')"
+          ></span>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <button
+            type="button"
+            class="glass glass-button"
+            [attr.aria-label]="playing() ? 'Pause' : 'Play the part'"
+            (click)="togglePlay()"
+          >
+            <i
+              class="bi"
+              [class]="playing() ? 'bi-pause-fill' : 'bi-play-fill'"
+              aria-hidden="true"
+            ></i>
+          </button>
+          <span class="times small me-auto">
+            {{ clock(part().startMs) }} – {{ clock(part().endMs) }}
+            <span class="length">({{ clock(part().endMs - part().startMs) }})</span>
+          </span>
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-light"
+            [disabled]="whole()"
+            (click)="all()"
+          >
+            Whole video
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm btn-primary"
+            [disabled]="!length()"
+            (click)="use()"
+          >
+            {{ whole() ? 'Use all of it' : 'Use this part' }}
+          </button>
+        </div>
+      </div>
+    </div>
+    <button
+      type="button"
+      class="glass glass-button control closer"
+      aria-label="Close without changing anything"
+      (click)="close()"
+    >
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  </dialog>
+}

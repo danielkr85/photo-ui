@@ -173,27 +173,11 @@
       <p class="small text-body-secondary mt-2 mb-3 d-none d-lg-block">
         Drag to move, corners to size, edges to crop, the round handle to turn. Double-click a photo
         to move and zoom it inside its frame. Keyboard: Tab selects, arrows move, + and − size,
-        comma and full stop turn, Enter goes inside the frame, Delete removes.
+        comma and full stop turn, Enter goes inside the frame, Delete removes. Drag the small pages
+        below to change their order.
       </p>
 
-      <div class="strip mt-3" role="group" aria-label="Pages">
-        @for (page of store.pages(); track page.id; let i = $index) {
-          <button
-            type="button"
-            class="mini"
-            [attr.aria-label]="'Page ' + (i + 1)"
-            [attr.aria-current]="i === store.pageIndex() ? 'page' : null"
-            (click)="store.showPage(i)"
-          >
-            <app-album-page mode="thumb" [page]="page" [items]="store.items()" />
-            <span class="small">{{ i + 1 }}</span>
-          </button>
-        }
-        <button type="button" class="mini add" (click)="store.addPage()">
-          <span class="plus"><i class="bi bi-plus-lg" aria-hidden="true"></i></span>
-          <span class="small">Add page</span>
-        </button>
-      </div>
+      <app-album-page-strip class="d-block mt-3" />
     </div>
 
     <div class="col-lg-4">

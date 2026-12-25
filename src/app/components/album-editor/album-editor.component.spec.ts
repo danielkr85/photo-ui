@@ -409,4 +409,116 @@ describe('AlbumEditorComponent', () => {
     fixture.detectChanges();
     expect(panel.textContent).toContain('Sharing saved');
   });
+
+  /** The strip's pages lie 100 pixels apart, which jsdom doesn't know. */
+  function layOut(root: HTMLElement) {
+    root.querySelectorAll<HTMLElement>('[data-page]').forEach((page, i) => {
+      Object.defineProperty(page, 'offsetLeft', { value: i * 100, configurable: true });
+    });
+    return root.querySelector<HTMLElement>('.strip')!;
+  }
+
+  it('moves pages by dragging, in one step to undo, and keeps showing the same page', async () => {
+    const { http, store, root, pointer } = await setup(album('a1', [[], [], []]));
+    const strip = layOut(root);
+    const order = () => store.pages().map((p) => p.id);
+    const mini = (i: number) => root.querySelector<HTMLElement>(`[data-page="${i}"]`)!;
+    pointer('pointerdown', mini(0), 50, 0);
+    pointer('pointermove', strip, 52, 0);
+    pointer('pointermove', strip, 130, 0);
+    expect(mini(0).style.translate).toBe('80px');
+    expect(mini(1).style.translate).toBe('-100px');
+    expect(mini(0).textContent).toContain('2');
+    pointer('pointermove', strip, 900, 0); // not beyond the last place
+    expect(mini(0).style.translate).toBe('200px');
+    expect(order()).toEqual(['p1', 'p2', 'p3']);
+    pointer('pointerup', strip, 900, 0);
+    expect(order()).toEqual(['p2', 'p3', 'p1']);
+    expect(store.page()!.id).toBe('p1');
+    expect(mini(0).style.translate).toBe('');
+
+    store.undo();
+    expect(order()).toEqual(['p1', 'p2', 'p3']);
+    pointer('pointerdown', mini(2), 250, 0);
+    pointer('pointermove', strip, 100, 0);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    pointer('pointerup', strip, 100, 0);
+    expect(order()).toEqual(['p1', 'p2', 'p3']);
+
+    pointer('pointerdown', mini(1), 150, 0);
+    pointer('pointerup', mini(1), 151, 0);
+    mini(1).click();
+    expect(store.pageIndex()).toBe(1);
+    await vi.advanceTimersByTimeAsync(1300);
+    http.match(URL).forEach((save) => save.flush(album('a1', [[], [], []], { version: 2 })));
+  });
+
+  it('needs a finger to hold a page before it moves', async () => {
+    const { store, root } = await setup(album('a1', [[], []]));
+    const strip = layOut(root);
+    const touch = (type: string, target: Element, x: number) =>
+      target.dispatchEvent(
+        Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, button: 0 }), {
+          pointerId: 5,
+          pointerType: 'touch',
+        }),
+      );
+    const page = root.querySelector('[data-page="0"]')!;
+    touch('pointerdown', page, 50);
+    touch('pointermove', strip, 150); // scrolling
+    vi.advanceTimersByTime(400);
+    touch('pointerup', strip, 150);
+    expect(store.dirty()).toBe(false);
+    touch('pointerdown', page, 50);
+    vi.advanceTimersByTime(400);
+    touch('pointermove', strip, 150);
+    touch('pointerup', strip, 150);
+    expect(store.pages().map((p) => p.id)).toEqual(['p2', 'p1']);
+  });
+
+  it('picks a part of a video, and only then changes the page', async () => {
+    const loaded = album('a1', [[mediaElement('e1', 'v1')]], {
+      items: [
+        albumItem('v1', {
+          type: 'VIDEO',
+          durationMs: 20_000,
+          playbackUrl: 'https://b.example/v.mp4',
+        }),
+      ],
+    });
+    const { fixture, store, root, pointer } = await setup(loaded);
+    const refresh = () => fixture.detectChanges();
+    store.select('e1');
+    refresh();
+    const button = (text: string) =>
+      Array.from(root.querySelectorAll('button')).find((b) => b.textContent!.includes(text))!;
+    button('Pick a part').click();
+    refresh();
+    const track = root.querySelector<HTMLElement>('.track')!;
+    track.getBoundingClientRect = () => ({ left: 0, width: 200 }) as DOMRect;
+    expect(button('Use all of it')).toBeTruthy();
+    pointer('pointerdown', track.querySelector('.grip')!, 0, 0);
+    pointer('pointermove', track, 50, 0);
+    pointer('pointerup', track, 50, 0);
+    pointer('pointerdown', track.querySelector('.grip.end')!, 200, 0);
+    pointer('pointermove', track, 10, 0); // not before the start
+    pointer('pointermove', track, 100, 0);
+    pointer('pointerup', track, 100, 0);
+    pointer('pointerdown', track.querySelector('.part')!, 75, 0);
+    pointer('pointermove', track, 85, 0);
+    pointer('pointerup', track, 85, 0);
+    const end = track.querySelector<HTMLElement>('.grip.end')!;
+    end.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    refresh();
+    expect(end.getAttribute('aria-valuetext')).toBe('0:11.1');
+    expect(first(store).trim).toBeNull();
+    button('Use this part').click();
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    refresh();
+    expect(first(store).trim).toEqual({ startMs: 6000, endMs: 11_100 });
+    expect(root.querySelector('dialog')).toBeNull();
+    expect(root.textContent).toContain('0:06.0 – 0:11.1');
+    button('Play all of it').click();
+    expect(first(store).trim).toBeNull();
+  });
 });

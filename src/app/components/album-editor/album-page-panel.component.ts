@@ -2,6 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { ALBUM_DESCRIPTION_MAX_LENGTH } from '../../models/album.model';
 import {
   DEFAULT_TRANSITION,
+  EFFECTS,
   PATTERNS,
   themedFirst,
   THEMES,
@@ -35,6 +36,19 @@ import { AlbumEditorStore } from './album-editor.store';
         @for (pattern of patterns(); track pattern.id) {
           <option [value]="pattern.id" [selected]="pattern.id === page.background.pattern">
             {{ pattern.label }}
+          </option>
+        }
+      </select>
+      <label class="form-label small mb-1" for="animation">Animation</label>
+      <select
+        id="animation"
+        class="form-select form-select-sm mb-2"
+        (change)="store.setBackground({ animation: $any($event.target).value || null })"
+      >
+        <option value="" [selected]="!page.background.animation">None</option>
+        @for (effect of effects(); track effect.id) {
+          <option [value]="effect.id" [selected]="effect.id === page.background.animation">
+            {{ effect.label }}
           </option>
         }
       </select>
@@ -196,6 +210,7 @@ export class AlbumPagePanelComponent {
   readonly defaultTransition = DEFAULT_TRANSITION;
   readonly descriptionMax = ALBUM_DESCRIPTION_MAX_LENGTH;
   readonly patterns = computed(() => themedFirst(PATTERNS, this.store.theme().patterns));
+  readonly effects = computed(() => themedFirst(EFFECTS, this.store.theme().effects));
 
   setTheme(theme: string): void {
     this.store.change((c) => ({ ...c, theme }));

@@ -14,6 +14,7 @@ export interface AlbumTheme extends Choice {
   /** Offered first, before those of the other themes. */
   frames: string[];
   patterns: string[];
+  effects: string[];
   colors: string[];
   /** For new pages, photos and text. */
   page: AlbumPage['background'];
@@ -41,6 +42,16 @@ export const PATTERNS: readonly Choice[] = [
   { id: 'stars', label: 'Stars' },
   { id: 'trees', label: 'Fir trees' },
   { id: 'tartan', label: 'Tartan' },
+];
+
+/** What moves over a page's background; the pieces are in album-effects.ts, their movements in album-effect.component.css. */
+export const EFFECTS: readonly Choice[] = [
+  { id: 'snow', label: 'Falling snow' },
+  { id: 'stars', label: 'Shimmering stars' },
+  { id: 'lights', label: 'Floating lights' },
+  { id: 'confetti', label: 'Confetti' },
+  { id: 'petals', label: 'Falling petals' },
+  { id: 'leaves', label: 'Autumn leaves' },
 ];
 
 /** How a page appears when it is turned to; the CSS is in album-book.component.css. */
@@ -87,6 +98,7 @@ export const THEMES: readonly AlbumTheme[] = [
     ],
     frames: ['lights', 'candy', 'holly', 'snow', 'gold'],
     patterns: ['snow', 'trees', 'stars', 'tartan'],
+    effects: ['snow', 'stars', 'lights'],
     colors: [
       '#0b5d3b',
       '#a31a2a',
@@ -97,7 +109,7 @@ export const THEMES: readonly AlbumTheme[] = [
       '#ffffff',
       '#2b2d42',
     ],
-    page: { color: '#0b5d3b', pattern: 'snow' },
+    page: { color: '#0b5d3b', pattern: 'snow', animation: null },
     frame: { style: 'lights', color: '#7d0f1f', width: 24 },
     text: { font: 'festive', color: '#ffffff' },
   },
@@ -112,6 +124,7 @@ export const THEMES: readonly AlbumTheme[] = [
     ],
     frames: ['simple', 'polaroid', 'rounded', 'double'],
     patterns: ['dots', 'stripes', 'grid'],
+    effects: ['lights', 'petals', 'confetti'],
     colors: [
       '#fff8f1',
       '#ffffff',
@@ -122,7 +135,7 @@ export const THEMES: readonly AlbumTheme[] = [
       '#6f2378',
       '#3d2b2e',
     ],
-    page: { color: '#fff8f1', pattern: null },
+    page: { color: '#fff8f1', pattern: null, animation: null },
     frame: { style: 'polaroid', color: '#ffffff', width: 18 },
     text: { font: 'script', color: '#3d2b2e' },
   },
