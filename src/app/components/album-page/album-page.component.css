@@ -198,11 +198,17 @@ app-video-badge {
   cursor: move;
 }
 
-/* The photo under the pointer (or with the focus) lifts and lights up, the rest of the page steps back. */
+/* The photo under the pointer lifts and lights up, the rest of the page steps back. It keeps its place in the pile: in
+   front, it would cover what lies on it. A photo behind the whole page stays as it is. */
 .viewing .element {
   transition:
     scale 0.35s var(--app-ease),
     filter 0.35s var(--app-ease);
+}
+
+/* Texts and stickers let the pointer through to the photo below them. */
+.viewing .element:not(.media) {
+  pointer-events: none;
 }
 
 .viewing .media:focus-visible {
@@ -212,12 +218,11 @@ app-video-badge {
 }
 
 @media (hover: hover) {
-  .viewing:has(.media:hover) .element:not(:hover) {
+  .viewing:has(.media:not(.backdrop):hover) .element:not(:hover) {
     filter: brightness(0.6) saturate(0.75);
   }
 
-  .viewing .media:hover {
-    z-index: 1;
+  .viewing .media:not(.backdrop):hover {
     scale: 1.05;
     filter: drop-shadow(0 0 calc(var(--u) * 16) rgba(255, 236, 170, 0.95));
   }
@@ -229,7 +234,7 @@ app-video-badge {
     transition: none;
   }
 
-  .viewing .media:hover {
+  .viewing .media:not(.backdrop):hover {
     scale: none;
   }
 }

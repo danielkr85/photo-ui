@@ -126,16 +126,34 @@ describe('AlbumViewerComponent', () => {
     expect(preview.classList).toContain('loaded');
     expect(dialog.textContent).toContain('The tree');
 
-    // The video's copy isn't ready: its silent clip, and why.
-    component.step(1);
+    // It leads to the photos of its page only: here there are no others.
+    expect(dialog.querySelector('[aria-label="Next"]')).toBeNull();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
     await settle();
-    expect(dialog.querySelector('video')!.src).toContain('clip.mp4');
-    expect(dialog.textContent).toContain('still being prepared');
+    expect(component.opened()!.element.id).toBe('e1');
+    component.popped();
+    await settle();
+    expect(root.querySelector('dialog')).toBeNull();
+    expect(root.textContent).toContain('Page 1 of 2');
+
+    // The video's copy isn't ready: its silent clip, and why.
+    component.turn(1);
+    await settle();
+    root.querySelector<HTMLElement>('app-album-page [data-element="e2"]')!.click();
+    await settle();
+    const second = root.querySelector('dialog')!;
+    expect(second.querySelector('video')!.src).toContain('clip.mp4');
+    expect(second.textContent).toContain('still being prepared');
+    expect(second.querySelector('[aria-label="Previous"]')).toBeNull();
+    second.querySelector<HTMLElement>('[aria-label="Next"]')!.click();
+    await settle();
+    expect(component.opened()!.element.id).toBe('e3');
+    expect(second.querySelector('[aria-label="Next"]')).toBeNull();
 
     component.popped();
     await settle();
     expect(root.querySelector('dialog')).toBeNull();
-    expect(root.textContent).toContain('Page 2 of 2'); // where the video is
+    expect(root.textContent).toContain('Page 2 of 2');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
     await settle();
     expect(root.textContent).toContain('Page 1 of 2');
@@ -241,6 +259,19 @@ describe('AlbumViewerComponent', () => {
     await settle();
     expect(root.querySelector<HTMLVideoElement>('dialog video')!.src).toBe(part);
     component.popped();
+    http.verify();
+  });
+
+  it('knows a photo that fills the page as its background', async () => {
+    const { http, root, settle } = await setup();
+    const loaded = shared();
+    loaded.pages[0].elements.unshift(
+      mediaElement('back', 'm1', { x: 0, y: 0, width: 1200, height: 900 }),
+    );
+    http.expectOne(URL).flush(loaded);
+    await settle();
+    const backdrops = root.querySelectorAll<HTMLElement>('app-album-page .backdrop');
+    expect(Array.from(backdrops).map((e) => e.dataset['element'])).toEqual(['back']);
     http.verify();
   });
 

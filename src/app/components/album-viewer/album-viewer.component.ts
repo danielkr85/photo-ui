@@ -87,14 +87,12 @@ export class AlbumViewerComponent {
   readonly stepped = signal(false);
   readonly hasLocked = computed(() => !!this.album()?.items.some((i) => i.locked));
 
-  /** Everything that can be opened, page by page. */
+  /** What can be opened on this page. Opened photos lead to these only, so nobody skips the pages by accident. */
   private readonly gallery = computed(() =>
-    (this.album()?.pages ?? []).flatMap((page, index) =>
-      page.elements.flatMap((e) => {
-        const item = e.kind === 'MEDIA' ? this.items().get(e.mediaId) : undefined;
-        return e.kind === 'MEDIA' && item ? [{ element: e, item, page: index }] : [];
-      }),
-    ),
+    (this.album()?.pages[this.pageIndex()]?.elements ?? []).flatMap((e) => {
+      const item = e.kind === 'MEDIA' ? this.items().get(e.mediaId) : undefined;
+      return e.kind === 'MEDIA' && item ? [{ element: e, item }] : [];
+    }),
   );
   private readonly openId = signal<string | null>(null);
   private readonly openIndex = computed(() =>
@@ -375,7 +373,7 @@ export class AlbumViewerComponent {
     this.music.hold(this.opened()?.item.type === 'VIDEO');
   }
 
-  /** The photo goes back to its place, if that is on the page being shown. */
+  /** The photo goes back to its place on the page. */
   private shut(): void {
     const opened = this.opened();
     heroTransition(
@@ -387,9 +385,6 @@ export class AlbumViewerComponent {
       'close',
       this.appRef,
     );
-    if (opened && opened.page !== this.pageIndex()) {
-      this.goTo(opened.page);
-    }
   }
 
   private pictureOf(elementId: string): HTMLElement | null {

@@ -6,11 +6,16 @@ import {
   AlbumItem,
   AlbumPage,
   MediaElement,
+  PAGE_HEIGHT,
+  PAGE_WIDTH,
 } from '../../models/album.model';
 import { fontFamily, stickerLabel, stickerUrl } from '../../shared/album-themes';
 import { partUrl, VideoPartDirective } from '../../shared/video-part.directive';
 import { AlbumEffectComponent } from '../album-effect/album-effect.component';
 import { VideoBadgeComponent } from '../video-badge/video-badge.component';
+
+/** A photo at least this much of the page is its background: pointing at it doesn't light it up. */
+const BACKDROP_SHARE = 0.75;
 
 /** Where an element goes, in page units (`--u`, a 1200th of the page's width: see the CSS). */
 export function placement(e: {
@@ -102,6 +107,10 @@ export class AlbumPageComponent {
 
   isButton(e: AlbumElement): boolean {
     return this.mode() === 'edit' || (this.mode() === 'view' && e.kind === 'MEDIA');
+  }
+
+  isBackdrop(e: AlbumElement): boolean {
+    return e.width * e.height >= BACKDROP_SHARE * PAGE_WIDTH * PAGE_HEIGHT;
   }
 
   label(e: AlbumElement): string {

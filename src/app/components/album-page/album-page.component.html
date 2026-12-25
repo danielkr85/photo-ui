@@ -18,6 +18,7 @@
         type="button"
         class="element"
         [class.media]="e.kind === 'MEDIA'"
+        [class.backdrop]="isBackdrop(e)"
         [style]="placement(e)"
         [attr.data-element]="e.id"
         [attr.aria-label]="label(e)"

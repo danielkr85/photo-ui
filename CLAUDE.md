@@ -120,6 +120,8 @@ size; `recrop` in `album-geometry.ts` does the moving. A double click, Enter or 
 frame (`store.cropping`). The photo picker has the library's `timeline-scrubber` (class `inline`); a click there lists from
 that month back by setting `to`, because `/media` and `/media/timeline` cursors differ. The magnifier on a photo there opens `album-media-preview`: large, with
 steps through the list and "Add to page"; it shares `shared/lightbox.css` with the album viewer.
+An opened photo steps through its own page only, so nobody skips pages by accident. Pointing at a photo never changes what lies in
+front (it would cover what is on it), and one that fills the page (`isBackdrop`) does not light up.
 `appZoomPan` zooms the page in full screen and every opened photo (wheel, pinch, double tap, Z, + and −). It writes the
 transform itself, without change detection. Viewers get no originals, so photos are enlarged from the preview.
 
