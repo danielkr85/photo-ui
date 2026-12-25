@@ -6,6 +6,8 @@ import { Note, readTune, TUNES } from '../shared/album-tunes';
 /** Notes are handed to the browser this far ahead: background tabs only get a timer once a second. */
 const LOOKAHEAD_S = 2.5;
 const TICK_MS = 500;
+/** The tempo of uploaded songs isn't known: a calm one. */
+const SONG_BAR_S = 2.4;
 
 /**
  * Plays an album's music, over and over: a built-in tune as a music box (Web Audio) or the uploaded songs in order.
@@ -23,6 +25,8 @@ export class AlbumMusicService implements OnDestroy {
   readonly muted = signal(false);
   /** Wants to play, but the browser doesn't allow it yet. */
   readonly waiting = signal(false);
+  /** Seconds per four beats, for things that move with the music. */
+  readonly bar = signal(SONG_BAR_S);
   private held = false;
   private context: AudioContext | null = null;
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -128,6 +132,7 @@ export class AlbumMusicService implements OnDestroy {
     out.connect(context.destination);
     const { melody, chords, beats } = readTune(tune);
     const second = 60 / tune.tempo;
+    this.bar.set(4 * second);
     const notes = [
       ...melody.map((note) => ({ note, loud: 1, octave: 2 })),
       ...chords.map((note) => ({ note, loud: 0.3, octave: 1 })),
@@ -185,6 +190,7 @@ export class AlbumMusicService implements OnDestroy {
       }
     };
     this.playing.set('songs');
+    this.bar.set(SONG_BAR_S);
     start();
   }
 }

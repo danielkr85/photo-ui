@@ -194,8 +194,8 @@
 /* The photo under the pointer (or with the focus) lifts and lights up, the rest of the page steps back. */
 .viewing .element {
   transition:
-    scale 0.2s ease,
-    filter 0.2s ease;
+    scale 0.35s var(--app-ease),
+    filter 0.35s var(--app-ease);
 }
 
 .viewing .media:focus-visible {

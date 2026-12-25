@@ -36,6 +36,7 @@ import { UploadQueueService } from '../../services/upload-queue.service';
 import { inBatches } from '../../shared/batches';
 import { isIsoDate } from '../../shared/dates';
 import { formatDate, formatDuration, formatMonth } from '../../shared/format';
+import { heroTransition } from '../../shared/hero-transition';
 import { LongPressDirective } from '../../shared/long-press.directive';
 import { MediaViewerComponent } from '../media-viewer/media-viewer.component';
 import { TimelineScrubberComponent } from '../timeline-scrubber/timeline-scrubber.component';
@@ -515,34 +516,11 @@ export class LibraryComponent implements OnInit {
     }
   }
 
-  /**
-   * Opening or closing the viewer as one motion: the thumbnail and the viewer's photo share the
-   * `media-hero` view-transition name (only one element may hold it at a time), and the browser animates
-   * between them. Without view transitions, or with reduced motion, it just switches.
-   */
   private withHeroTransition(id: string, update: () => void, direction: 'open' | 'close'): void {
-    const cell = this.host.nativeElement.querySelector<HTMLElement>(
+    const picture = this.host.nativeElement.querySelector<HTMLElement>(
       `[data-media-id="${CSS.escape(id)}"] img`,
     );
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (!cell || reduced || typeof document.startViewTransition !== 'function') {
-      update();
-      return;
-    }
-    if (direction === 'open') {
-      cell.style.viewTransitionName = 'media-hero';
-    }
-    const transition = document.startViewTransition(() => {
-      if (direction === 'open') {
-        cell.style.viewTransitionName = '';
-      }
-      update();
-      this.appRef.tick(); // zoneless: render now, so the new state is what gets captured
-      if (direction === 'close') {
-        cell.style.viewTransitionName = 'media-hero';
-      }
-    });
-    void transition.finished.finally(() => (cell.style.viewTransitionName = ''));
+    heroTransition(picture, update, direction, this.appRef);
   }
 
   step(delta: number): void {

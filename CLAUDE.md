@@ -48,7 +48,7 @@ src/app/
 │                        admin-usage (cloud usage, cost estimates, editable prices), admin-similar (near-duplicates),
 │                        related-media (same day, tag or nearby days, for a group in admin-similar),
 │                        albums (list + start), album-page (draws a page: view, edit, thumb), album-book (turns
-│                        between pages with their transitions), album-viewer,
+│                        between pages with their transitions), album-viewer, sound-button (its speaker),
 │                        album-editor (canvas, its panels, and AlbumEditorStore), color-picker
 ├── services/            all HTTP calls; one service per backend resource (AdminUserService in user.service.ts,
 │                        AdminGroupService in group.service.ts, TagService + AdminTagService in tag.service.ts,
@@ -62,7 +62,8 @@ src/app/
 ├── models/              TS types mirroring backend DTOs, plus small pure helpers (apiErrorMessage)
 ├── interceptors/        auth.interceptor.ts (bearer token, refresh-and-retry, credentials on /auth)
 ├── guards/              authGuard, adminGuard, guestGuard, libraryGuard (albums-only accounts → /albums)
-├── shared/              dates.ts, form-errors.ts, format.ts (sizes, local dates),
+├── shared/              dates.ts, form-errors.ts, format.ts (sizes, local dates), hero-transition.ts (photos growing
+│                        out of the page into a viewer and back),
 │                        batches.ts (bulk calls 500 ids at a time), hash.ts (chunked SHA-256 with hash-wasm),
 │                        album-themes.ts (themes, frames, patterns, fonts), album-tunes.ts (carols as notes),
 │                        album-geometry.ts (move, size, turn, restack)
@@ -166,6 +167,9 @@ the browser holds it back (`waiting`), with the first click or key. Page colours
 - Bootstrap CSS and JS are loaded from `angular.json` (`styles`/`scripts`); `src/styles.css` (icons, font, shapes) and `src/themes.css` (colours) load after it.
   Modals and dropdowns use `data-bs-toggle`; the navbar collapse is signal-driven so it closes on navigation.
 - Keep the layout usable at phone width.
+- **Motion and controls feel the same everywhere**: use `--app-ease` (hover, appearing), `--app-ease-in-out` (whole pages) and
+  `heroTransition` for photos that open; always honour `prefers-reduced-motion`. Controls and notes on top of photos are
+  `glass` / `glass-button` (`src/styles.css`), never Bootstrap buttons.
 - **Palettes and brightness** (`ThemeService` sets `data-palette` and `data-bs-theme` on `<html>`;
   `public/theme-init.js`, loaded by `index.html`, applies both before boot). Palettes are Sunset (default), Ocean and
   Meadow, defined in `src/themes.css`; shapes, font (self-hosted Nunito) and shared looks are in `src/styles.css`. To

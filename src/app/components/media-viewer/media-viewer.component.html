@@ -9,7 +9,7 @@
     <button
       #closeButton
       type="button"
-      class="btn btn-dark btn-sm close-button"
+      class="glass glass-button close-button"
       (click)="closed.emit()"
       aria-label="Close viewer"
     >
@@ -17,7 +17,7 @@
     </button>
     <button
       type="button"
-      class="btn btn-dark btn-sm fullscreen-button"
+      class="glass glass-button fullscreen-button"
       (click)="toggleFullscreen()"
       [attr.aria-label]="immersive() ? 'Exit full screen' : 'Full screen'"
       [title]="immersive() ? 'Exit full screen (F)' : 'Full screen (F)'"
@@ -32,7 +32,7 @@
     @if (zoom()) {
       <button
         type="button"
-        class="btn btn-dark btn-sm zoom-button"
+        class="glass glass-button zoom-button"
         (click)="toggleZoom()"
         [attr.aria-label]="zoomed() ? 'Fit to screen' : 'Full quality'"
         [title]="zoomed() ? 'Fit to screen (Z)' : 'Full quality (Z)'"
@@ -150,12 +150,22 @@
     </div>
 
     @if (hasPrev()) {
-      <button type="button" class="stage-button prev" (click)="prev.emit()" aria-label="Previous">
+      <button
+        type="button"
+        class="glass glass-button stage-button prev"
+        (click)="prev.emit()"
+        aria-label="Previous"
+      >
         <i class="bi bi-chevron-left"></i>
       </button>
     }
     @if (hasNext()) {
-      <button type="button" class="stage-button next" (click)="next.emit()" aria-label="Next">
+      <button
+        type="button"
+        class="glass glass-button stage-button next"
+        (click)="next.emit()"
+        aria-label="Next"
+      >
         <i class="bi bi-chevron-right"></i>
       </button>
     }

@@ -1,7 +1,9 @@
 import {
   afterRenderEffect,
+  ApplicationRef,
   Component,
   computed,
+  effect,
   ElementRef,
   HostListener,
   inject,
@@ -15,11 +17,15 @@ import { apiErrorMessage } from '../../models/api-error.model';
 import { AlbumMusicService } from '../../services/album-music.service';
 import { AlbumService } from '../../services/album.service';
 import { SensitiveService } from '../../services/sensitive.service';
+import { heroTransition } from '../../shared/hero-transition';
 import { AlbumBookComponent } from '../album-book/album-book.component';
+import { SoundButtonComponent } from '../sound-button/sound-button.component';
 
 /** Ask for fresh links at most this often when pictures fail to load. */
 const REFRESH_MS = 60_000;
 const SWIPE_PX = 50;
+/** In full screen, the controls leave when the mouse has rested this long. */
+const IDLE_MS = 2500;
 
 /**
  * An album for looking at: one page at a time (?page=2), photos and videos open large. Everything comes with the
@@ -28,7 +34,7 @@ const SWIPE_PX = 50;
  */
 @Component({
   selector: 'app-album-viewer',
-  imports: [AlbumBookComponent, RouterLink],
+  imports: [AlbumBookComponent, RouterLink, SoundButtonComponent],
   providers: [AlbumMusicService],
   templateUrl: './album-viewer.component.html',
   styleUrl: './album-viewer.component.css',
@@ -38,6 +44,7 @@ export class AlbumViewerComponent {
   private readonly sensitive = inject(SensitiveService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly appRef = inject(ApplicationRef);
   readonly music = inject(AlbumMusicService);
 
   private readonly id = this.route.snapshot.paramMap.get('id')!;
@@ -61,12 +68,12 @@ export class AlbumViewerComponent {
   });
   /** Full screen: the browser's own where it allows it, else the page's. */
   readonly full = signal(false);
-  readonly soundLabel = computed(() =>
-    this.music.waiting() ? 'Play sound' : this.music.muted() ? 'Unmute' : 'Mute',
-  );
-  readonly soundIcon = computed(() =>
-    this.music.waiting() || this.music.muted() ? 'bi-volume-mute-fill' : 'bi-volume-up-fill',
-  );
+  /** Full screen, and the mouse has rested for a while: only the page is shown. */
+  readonly idle = signal(false);
+  /** The item whose sharp picture has loaded. */
+  readonly sharp = signal<string | null>(null);
+  /** The open photo was reached from another one, not from the page. */
+  readonly stepped = signal(false);
   readonly hasLocked = computed(() => !!this.album()?.items.some((i) => i.locked));
 
   /** Everything that can be opened, page by page. */
@@ -83,6 +90,11 @@ export class AlbumViewerComponent {
     this.gallery().findIndex((g) => g.element.id === this.openId()),
   );
   readonly opened = computed(() => this.gallery()[this.openIndex()] ?? null);
+  /** Width by height of the open photo; a common shape if the server doesn't know. */
+  readonly ratio = computed(() => {
+    const { width, height } = this.opened()?.item ?? {};
+    return width && height ? width / height : 4 / 3;
+  });
   readonly hasPrevious = computed(() => this.openIndex() > 0);
   readonly hasNext = computed(() => this.openIndex() < this.gallery().length - 1);
 
@@ -98,6 +110,11 @@ export class AlbumViewerComponent {
         this.load();
       } else {
         this.album.update((a) => a && { ...a, items: a.items.map(coveredItem) });
+      }
+    });
+    effect((onCleanup) => {
+      if (this.full()) {
+        onCleanup(this.watchIdle());
       }
     });
     // A modal dialog keeps the focus inside and closes with Escape by itself.
@@ -147,7 +164,13 @@ export class AlbumViewerComponent {
     if (item?.locked) {
       this.sensitive.whenUnlocked(() => undefined);
     } else if (item) {
-      this.showItem(element.id);
+      this.stepped.set(false);
+      heroTransition(
+        this.pictureOf(element.id),
+        () => this.showItem(element.id),
+        'open',
+        this.appRef,
+      );
       // An entry of its own in the history, so a phone's back gesture closes the photo and not the album.
       history.pushState({ ...history.state, albumPhoto: true }, '');
     }
@@ -156,6 +179,7 @@ export class AlbumViewerComponent {
   step(by: number): void {
     const next = this.gallery()[this.openIndex() + by];
     if (next) {
+      this.stepped.set(true);
       this.showItem(next.element.id);
     }
   }
@@ -202,6 +226,38 @@ export class AlbumViewerComponent {
     if (!document.fullscreenElement) {
       this.full.set(false);
     }
+  }
+
+  /** Hides the controls while the mouse rests; moving, tapping or tabbing brings them back. */
+  private watchIdle(): () => void {
+    let timer: ReturnType<typeof setTimeout>;
+    let at = '';
+    const wake = () => {
+      this.idle.set(false);
+      clearTimeout(timer);
+      timer = setTimeout(() => this.idle.set(true), IDLE_MS);
+    };
+    const moved = (event: PointerEvent) => {
+      // Browsers also report a move when something changes under a resting mouse.
+      const now = `${event.screenX} ${event.screenY}`;
+      if (now !== at) {
+        at = now;
+        wake();
+      }
+    };
+    const tabbed = (event: KeyboardEvent) => event.key === 'Tab' && wake();
+    // Not host listeners: those would render the page again with every move.
+    document.addEventListener('pointermove', moved);
+    document.addEventListener('pointerdown', wake);
+    document.addEventListener('keydown', tabbed);
+    wake();
+    return () => {
+      clearTimeout(timer);
+      this.idle.set(false);
+      document.removeEventListener('pointermove', moved);
+      document.removeEventListener('pointerdown', wake);
+      document.removeEventListener('keydown', tabbed);
+    };
   }
 
   // ---- Sound ----
@@ -269,13 +325,27 @@ export class AlbumViewerComponent {
     this.music.hold(this.opened()?.item.type === 'VIDEO');
   }
 
+  /** The photo goes back to its place, if that is on the page being shown. */
   private shut(): void {
-    const page = this.opened()?.page;
-    this.openId.set(null);
-    this.music.hold(false);
-    if (page !== undefined && page !== this.pageIndex()) {
-      this.goTo(page);
+    const opened = this.opened();
+    heroTransition(
+      opened && this.pictureOf(opened.element.id),
+      () => {
+        this.openId.set(null);
+        this.music.hold(false);
+      },
+      'close',
+      this.appRef,
+    );
+    if (opened && opened.page !== this.pageIndex()) {
+      this.goTo(opened.page);
     }
+  }
+
+  private pictureOf(elementId: string): HTMLElement | null {
+    const elements = this.show()?.nativeElement.querySelectorAll<HTMLElement>('[data-element]');
+    const element = Array.from(elements ?? []).find((e) => e.dataset['element'] === elementId);
+    return element?.querySelector('img') ?? null;
   }
 
   private goTo(page: number): void {

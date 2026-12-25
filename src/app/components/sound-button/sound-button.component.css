@@ -1,0 +1,190 @@
+.sound {
+  --cycle: max(2 * var(--bar), 2.8s);
+  display: inline-flex;
+  align-items: center;
+  gap: 1.35rem; /* room for the rings */
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bs-secondary-color);
+  font-weight: 700;
+}
+
+/* Deep in light and dark themes alike, so the speaker is always the light part. */
+.disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  color: #fff;
+  transition: scale 0.35s var(--app-ease);
+}
+
+.disc:not(.glass) {
+  background: linear-gradient(
+    145deg,
+    color-mix(in oklab, var(--bs-primary) 48%, #17101c),
+    color-mix(in oklab, var(--bs-primary) 22%, #17101c)
+  );
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.2),
+    0 0.25rem 0.9rem rgba(var(--app-shadow-rgb), 0.35);
+}
+
+.sound:hover .disc {
+  scale: 1.07;
+}
+
+.sound:active .disc {
+  scale: 0.95;
+}
+
+.sound:focus-visible {
+  outline: 0;
+}
+
+.sound:focus-visible .disc {
+  outline: 3px solid var(--bs-link-color);
+  outline-offset: 3px;
+}
+
+.overlay:focus-visible .disc {
+  outline-color: #fff;
+}
+
+svg {
+  width: 1.6rem;
+  height: 1.6rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.cone {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* ---- The waves in the icon: in time with the music, folding away when muted ---- */
+
+.wave {
+  transform-origin: 12px 12px;
+  transition:
+    opacity 0.35s var(--app-ease),
+    scale 0.35s var(--app-ease);
+}
+
+.playing .wave,
+.waiting .wave {
+  animation: wave var(--bar) ease-in-out infinite;
+}
+
+.playing .wave.second,
+.waiting .wave.second {
+  animation-delay: calc(0.15 * var(--bar));
+}
+
+.muted .wave {
+  opacity: 0;
+  scale: 0.6;
+}
+
+.cross {
+  opacity: 0;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition:
+    stroke-dashoffset 0.35s var(--app-ease),
+    opacity 0.1s;
+}
+
+.muted .cross {
+  opacity: 1;
+  stroke-dashoffset: 0;
+}
+
+.muted .cross.second {
+  transition-delay: 0.1s;
+}
+
+/* ---- The rings: two close together, then a rest ---- */
+
+.ring {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--bs-primary);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.playing .ring {
+  animation: ring var(--cycle) 4;
+}
+
+/* Another name than above, so a tap starts a fresh wave. */
+.waiting .ring {
+  animation: ring-again var(--cycle) infinite;
+}
+
+.sound .ring.second {
+  animation-delay: calc(0.14 * var(--cycle));
+}
+
+.appear {
+  animation: appear 0.5s var(--app-ease);
+}
+
+@keyframes wave {
+  from,
+  to {
+    opacity: 0.5;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+
+@keyframes ring {
+  from {
+    opacity: 0.8;
+    transform: scale(1);
+    animation-timing-function: var(--app-ease-out);
+  }
+  72%,
+  to {
+    opacity: 0;
+    transform: scale(1.85);
+  }
+}
+
+@keyframes ring-again {
+  from {
+    opacity: 0.8;
+    transform: scale(1);
+    animation-timing-function: var(--app-ease-out);
+  }
+  72%,
+  to {
+    opacity: 0;
+    transform: scale(1.85);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    translate: -0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sound *,
+  .appear {
+    animation: none !important;
+    transition: none !important;
+  }
+}

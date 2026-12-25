@@ -28,6 +28,77 @@
   --bs-border-radius-sm: 0.5rem;
   --bs-border-radius-lg: 1rem;
   --bs-border-radius-xl: 1.25rem;
+  /* One feel for everything that moves: quick to answer, softly landing. In-out for whole pages. */
+  --app-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --app-ease-out: cubic-bezier(0.25, 0.7, 0.4, 1);
+  --app-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* A photo growing out of its place and back (see shared/hero-transition.ts). */
+::view-transition-group(media-hero) {
+  animation-duration: 0.45s;
+  animation-timing-function: var(--app-ease);
+}
+
+::view-transition-old(media-hero),
+::view-transition-new(media-hero) {
+  height: 100%;
+  overflow: clip;
+  object-fit: cover; /* the thumbnail is cropped, the photo isn't */
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.3s;
+}
+
+/* Controls and notes lying on photos, in both viewers: dark glass with light icons, whatever the theme. */
+.glass {
+  border: 0;
+  background: rgba(20, 16, 24, 0.62);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    0 0.25rem 1rem rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(12px) saturate(1.4);
+  color: #fff;
+}
+
+.glass-button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.15rem;
+  transition:
+    scale 0.35s var(--app-ease),
+    background-color 0.35s var(--app-ease),
+    opacity 0.45s var(--app-ease);
+}
+
+.glass-button:hover:enabled {
+  background: rgba(20, 16, 24, 0.85);
+  scale: 1.07;
+}
+
+.glass-button:active:enabled {
+  scale: 0.95;
+}
+
+.glass-button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+.glass-button:disabled {
+  opacity: 0.35;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-button {
+    transition: none;
+  }
 }
 
 body {

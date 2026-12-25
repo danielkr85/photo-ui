@@ -7,19 +7,7 @@
       <div class="d-flex align-items-center gap-3">
         <h2 class="h3 mb-0 text-break">{{ a.title }}</h2>
         @if (hasMusic() && !music.error()) {
-          <button
-            type="button"
-            class="btn btn-primary sound flex-shrink-0"
-            data-sound
-            [attr.aria-label]="soundLabel()"
-            [title]="soundLabel()"
-            (click)="music.toggleMute()"
-          >
-            <i class="bi" [class]="soundIcon()" aria-hidden="true"></i>
-            @if (music.waiting()) {
-              <span class="ms-1">Tap for sound</span>
-            }
-          </button>
+          <app-sound-button class="flex-shrink-0" />
         }
       </div>
     </div>
@@ -56,6 +44,7 @@
     #show
     class="show"
     [class.full]="full()"
+    [class.idle]="idle()"
     (touchstart)="touchStart($event)"
     (touchend)="touchEnd($event)"
   >
@@ -70,7 +59,7 @@
       @if (pageCount() > 1) {
         <button
           type="button"
-          class="control before"
+          class="glass glass-button control before"
           aria-label="Previous page"
           [disabled]="pageIndex() === 0"
           (click)="turn(-1)"
@@ -79,30 +68,21 @@
         </button>
         <button
           type="button"
-          class="control after"
+          class="glass glass-button control after"
           aria-label="Next page"
           [disabled]="pageIndex() === pageCount() - 1"
           (click)="turn(1)"
         >
           <i class="bi bi-chevron-right" aria-hidden="true"></i>
         </button>
-        <span class="pages small">{{ pageIndex() + 1 }} / {{ pageCount() }}</span>
+        <span class="glass pages small">{{ pageIndex() + 1 }} / {{ pageCount() }}</span>
       }
       @if (hasMusic() && !music.error()) {
-        <button
-          type="button"
-          class="control speaker"
-          data-sound
-          [attr.aria-label]="soundLabel()"
-          [title]="soundLabel()"
-          (click)="music.toggleMute()"
-        >
-          <i class="bi" [class]="soundIcon()" aria-hidden="true"></i>
-        </button>
+        <app-sound-button class="control speaker" [overlay]="true" />
       }
       <button
         type="button"
-        class="control closer"
+        class="glass glass-button control closer"
         aria-label="Leave full screen"
         title="Leave full screen (F)"
         (click)="toggleFull()"
@@ -141,6 +121,8 @@
     <dialog
       #dialog
       class="lightbox"
+      [class.stepped]="stepped()"
+      [style.--ratio]="ratio()"
       aria-label="Photo or video"
       (cancel)="$event.preventDefault(); close()"
       (touchstart)="touchStart($event)"
@@ -151,6 +133,7 @@
           <p class="m-0"><i class="bi bi-lock-fill me-2" aria-hidden="true"></i>Locked again</p>
         } @else if (media.item.type === 'VIDEO' && media.item.playbackUrl) {
           <video
+            class="hero"
             [src]="media.item.playbackUrl"
             [poster]="media.item.previewUrl ?? ''"
             controls
@@ -159,33 +142,64 @@
           ></video>
         } @else {
           @if (media.item.clipUrl) {
-            <video [src]="media.item.clipUrl" [muted]="true" autoplay loop playsinline></video>
+            <video
+              class="hero"
+              [src]="media.item.clipUrl"
+              [muted]="true"
+              autoplay
+              loop
+              playsinline
+            ></video>
           } @else {
-            <img
-              [src]="media.item.previewUrl ?? media.item.thumbUrl"
-              [alt]="media.element.caption ?? 'Photo'"
-            />
+            <div class="photo hero">
+              <!-- The thumbnail is there at once; the sharper preview fades in over it. -->
+              @if (media.item.thumbUrl) {
+                <img [src]="media.item.thumbUrl" alt="" />
+              }
+              <img
+                class="preview"
+                [class.loaded]="sharp() === media.item.id"
+                [src]="media.item.previewUrl ?? media.item.thumbUrl"
+                [alt]="media.element.caption ?? 'Photo'"
+                (load)="sharp.set(media.item.id)"
+              />
+            </div>
           }
           @if (media.item.type === 'VIDEO') {
-            <p class="info" role="status">
+            <p class="glass info" role="status">
               This video is still being prepared. Try again in a few minutes.
             </p>
           }
         }
         @if (media.element.caption && media.item.type !== 'VIDEO') {
-          <p class="info">{{ media.element.caption }}</p>
+          <p class="glass info">{{ media.element.caption }}</p>
         }
       }
-      <button type="button" class="control closer" aria-label="Close" (click)="close()">
+      <button
+        type="button"
+        class="glass glass-button control closer"
+        aria-label="Close"
+        (click)="close()"
+      >
         <i class="bi bi-x-lg" aria-hidden="true"></i>
       </button>
       @if (hasPrevious()) {
-        <button type="button" class="control before" aria-label="Previous" (click)="step(-1)">
+        <button
+          type="button"
+          class="glass glass-button control before"
+          aria-label="Previous"
+          (click)="step(-1)"
+        >
           <i class="bi bi-chevron-left" aria-hidden="true"></i>
         </button>
       }
       @if (hasNext()) {
-        <button type="button" class="control after" aria-label="Next" (click)="step(1)">
+        <button
+          type="button"
+          class="glass glass-button control after"
+          aria-label="Next"
+          (click)="step(1)"
+        >
           <i class="bi bi-chevron-right" aria-hidden="true"></i>
         </button>
       }

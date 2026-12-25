@@ -37,8 +37,8 @@
   background: var(--bs-secondary-bg);
   cursor: pointer;
   transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
+    transform 0.3s var(--app-ease),
+    box-shadow 0.3s var(--app-ease);
 }
 
 .cell:hover:not(.locked) {
@@ -50,7 +50,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.15s ease;
+  transition: transform 0.3s var(--app-ease);
 }
 
 /* A video's hover clip, over its thumbnail. */

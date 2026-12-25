@@ -1,7 +1,7 @@
 /* The whole page fits on the screen, below the navigation and the title. */
 app-album-book {
   display: block;
-  width: min(100%, (100dvh - 15rem) * 4 / 3);
+  width: min(100%, (100dvh - 15.75rem) * 4 / 3);
   min-width: min(100%, 20rem);
   margin-inline: auto;
 }
@@ -20,6 +20,7 @@ app-album-book {
   align-items: center;
   background: #000;
   color: #fff;
+  animation: appear 0.45s var(--app-ease);
 }
 
 .full app-album-book {
@@ -31,31 +32,29 @@ app-album-book {
   position: absolute;
   bottom: 0.75rem;
   left: 0.75rem;
-  padding: 0.1rem 0.75rem;
+  padding: 0.25rem 0.85rem;
   border-radius: 1rem;
-  background: rgba(0, 0, 0, 0.6);
+  transition: opacity 0.45s var(--app-ease);
 }
 
-/* Draws the eye when an album opens; five seconds at most. */
-.sound {
-  animation: pulse 1s ease-out 5;
+/* Nothing but the page while the mouse rests. The first tap only brings the controls back. */
+.show.idle {
+  cursor: none;
 }
 
-@keyframes pulse {
+.idle app-album-book {
+  pointer-events: none;
+}
+
+.idle .control:not(:focus-visible, :focus-within),
+.idle .pages {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@keyframes appear {
   from {
-    box-shadow: 0 0 0 0 rgba(var(--bs-primary-rgb), 0.7);
-  }
-  50% {
-    transform: scale(1.08);
-  }
-  to {
-    box-shadow: 0 0 0 0.9rem rgba(var(--bs-primary-rgb), 0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sound {
-    animation: none;
+    opacity: 0;
   }
 }
 
@@ -76,43 +75,77 @@ app-album-book {
   justify-content: center;
 }
 
-.lightbox img,
 .lightbox video {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
 }
 
+/* Exactly as large as the photo, so it grows out of the page without borders. */
+.photo {
+  position: relative;
+  width: min(100vw, 100dvh * var(--ratio));
+  max-width: 100%;
+  aspect-ratio: var(--ratio);
+}
+
+.photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.photo .preview {
+  opacity: 0;
+  transition: opacity 0.35s var(--app-ease);
+}
+
+.photo .preview.loaded {
+  opacity: 1;
+}
+
+/* Grows out of its place on the page (see shared/hero-transition.ts). */
+.hero {
+  view-transition-name: media-hero;
+}
+
+.stepped .hero,
+.stepped video {
+  animation: appear 0.35s var(--app-ease);
+}
+
 .info {
   position: absolute;
+  z-index: 1;
   bottom: 1rem;
   max-width: 90%;
   margin: 0;
-  padding: 0.25rem 1rem;
-  border-radius: 1rem;
-  background: rgba(0, 0, 0, 0.7);
+  padding: 0.3rem 1.1rem;
+  border-radius: 1.2rem;
 }
 
 .control {
   position: absolute;
   z-index: 2;
-  width: 3rem;
-  height: 3rem;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.6);
-  color: #fff;
-  font-size: 1.3rem;
 }
 
-.control:hover:enabled,
-.control:focus-visible {
-  background: #fff;
-  color: #000;
+app-sound-button.control {
+  transition: opacity 0.45s var(--app-ease);
 }
 
-.control:disabled {
-  opacity: 0.35;
+.before,
+.after {
+  top: calc(50% - 1.375rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .show.full,
+  .stepped .hero,
+  .stepped video {
+    animation: none;
+  }
 }
 
 .closer {
@@ -122,7 +155,7 @@ app-album-book {
 
 .speaker {
   top: 0.75rem;
-  right: 4.5rem;
+  right: 4rem;
 }
 
 .before {

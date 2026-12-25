@@ -38,7 +38,7 @@
 }
 
 .stage .photo.loaded {
-  transition: opacity 0.2s ease;
+  transition: opacity 0.35s var(--app-ease);
 }
 
 .immersive .stage .photo {
@@ -54,18 +54,6 @@
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  width: 3rem;
-  height: 3rem;
-  border-radius: 50%;
-  border: 0;
-  background: rgba(0, 0, 0, 0.45);
-  color: #fff;
-  font-size: 1.4rem;
-}
-
-.stage-button:hover,
-.stage-button:focus-visible {
-  background: rgba(0, 0, 0, 0.7);
 }
 
 .stage-button.prev {
@@ -92,7 +80,7 @@
 
 .zoom-button {
   left: auto;
-  right: 3.5rem;
+  right: 4rem;
 }
 
 /* Larger than the stage: scrolled by touch, wheel or dragging. */

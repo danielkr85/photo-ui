@@ -69,7 +69,12 @@ describe('AlbumViewerComponent', () => {
     root.querySelector<HTMLElement>('app-album-page button')!.click();
     await settle();
     const dialog = root.querySelector('dialog')!;
-    expect(dialog.querySelector('img')!.src).toContain('m1/preview.webp');
+    expect(dialog.querySelector('img')!.src).toContain('m1/thumb.webp');
+    const preview = dialog.querySelector<HTMLImageElement>('img.preview')!;
+    expect(preview.src).toContain('m1/preview.webp');
+    preview.dispatchEvent(new Event('load'));
+    await settle();
+    expect(preview.classList).toContain('loaded');
     expect(dialog.textContent).toContain('The tree');
 
     // The video's copy isn't ready: its silent clip, and why.
@@ -94,7 +99,7 @@ describe('AlbumViewerComponent', () => {
     http.expectOne(URL).flush(shared());
     await settle();
     const speaker = () => root.querySelector<HTMLElement>('[data-sound]')!;
-    expect(speaker().getAttribute('aria-label')).toBe('Play sound');
+    expect(speaker().getAttribute('aria-label')).toBe('Tap for sound');
     expect(speaker().textContent).toContain('Tap for sound');
 
     FakeAudioContext.allowed = true;
@@ -143,6 +148,33 @@ describe('AlbumViewerComponent', () => {
     expect(book.classList).toContain('back');
     await press('Escape');
     expect(root.querySelector('.show.full')).toBeNull();
+    http.verify();
+  });
+
+  it('hides the controls in full screen while the mouse rests', async () => {
+    const { http, component, settle } = await setup();
+    http.expectOne(URL).flush(shared());
+    await settle();
+    vi.useFakeTimers();
+    try {
+      const move = (screenX: number) =>
+        document.dispatchEvent(new MouseEvent('pointermove', { screenX, screenY: 5 }));
+      component.toggleFull();
+      TestBed.tick();
+      move(1);
+      vi.advanceTimersByTime(3000);
+      expect(component.idle()).toBe(true);
+      move(1); // reported again without having moved
+      expect(component.idle()).toBe(true);
+      move(2);
+      expect(component.idle()).toBe(false);
+      vi.advanceTimersByTime(3000);
+      component.toggleFull();
+      TestBed.tick();
+      expect(component.idle()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
     http.verify();
   });
 
